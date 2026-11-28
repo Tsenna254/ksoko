@@ -1,9 +1,8 @@
-{% load static humanize contact_tags seo_tags %}<!DOCTYPE html>
+{% load static humanize contact_tags seo_tags category_tags %}<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="google-site-verification" content="68PUWwZJ4x-Vo3mcke-V8RdBcLCBFeznK67mnTXNXS0">
 <title>{% block title %}Buy and sell almost anything{% endblock %} | {{ site.site_name }}</title>
 {% block seo %}{% seo_meta %}{% endblock %}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -56,7 +55,7 @@
     <form class="sbox" action="{% url 'listing_list' %}" method="get" role="search">
       <select name="category" aria-label="Category">
         <option value="">All categories</option>
-        {% for c in nav_categories %}<option value="{{ c.slug }}">{{ c.name }}</option>{% for sub in c.children.all %}<option value="{{ sub.slug }}">&nbsp;&nbsp;&nbsp;{{ sub.name }}</option>{% endfor %}{% endfor %}
+        {% for c in nav_categories %}<option value="{{ c.slug }}">{{ c.name }}</option>{% for sub in c.children.all|with_listings %}<option value="{{ sub.slug }}">&nbsp;&nbsp;&nbsp;{{ sub.name }}</option>{% endfor %}{% endfor %}
       </select>
       <input name="q" type="search" placeholder="Search for anything" aria-label="Search" value="{{ request.GET.q }}">
       <button aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
@@ -86,11 +85,11 @@
     <a class="sellbtn" href="{% url 'sell' %}">Sell an item</a>
   </div>
   <nav class="cats" aria-label="Categories"><div class="wrap">
-    {% for c in nav_categories %}{% with subs=c.children.all %}<a href="{% url 'listing_list' %}?category={{ c.slug }}"{% if subs %} data-sub="catsub-{{ c.pk }}" aria-haspopup="true" aria-expanded="false"{% endif %}>{{ c.name }}</a>{% endwith %}{% endfor %}
+    {% for c in nav_categories %}{% with subs=c.children.all|with_listings %}<a href="{% url 'listing_list' %}?category={{ c.slug }}"{% if subs %} data-sub="catsub-{{ c.pk }}" aria-haspopup="true" aria-expanded="false"{% endif %}>{{ c.name }}</a>{% endwith %}{% endfor %}
     <a class="sale" href="{% url 'listing_list' %}?type=auction">Auctions</a>
   </div></nav>
 </header>
-<div class="catdata">{% for c in nav_categories %}{% with subs=c.children.all %}{% if subs %}
+<div class="catdata">{% for c in nav_categories %}{% with subs=c.children.all|with_listings %}{% if subs %}
   <ul id="catsub-{{ c.pk }}" data-title="{{ c.name }}" data-all="{% url 'listing_list' %}?category={{ c.slug }}">{% for sub in subs %}
     <li><a href="{% url 'listing_list' %}?category={{ sub.slug }}">{{ sub.name }}</a></li>{% endfor %}
   </ul>{% endif %}{% endwith %}{% endfor %}
