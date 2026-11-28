@@ -1,0 +1,2 @@
+create sub categories groups 
+redesign the dropmenu on search so rhat the sub categories only appear when the category is pointed by the mouse pointer or has been clicked 
