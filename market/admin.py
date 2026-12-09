@@ -14,6 +14,8 @@ class ListingAttributeInline(admin.TabularInline):
     model = ListingAttribute
     extra = 0
     fields = ("parameter", "option", "number", "yes")
+    # OPTIMIZATION: Search instead of loading all parameters/options
+    autocomplete_fields = ("parameter", "option")
 
 
 class ListingImageInline(admin.TabularInline):
@@ -39,6 +41,8 @@ class CategoryAdmin(admin.ModelAdmin):
     fields = ("name", "parent", "image", "slug")
     inlines = [SubcategoryInline]
     ordering = (Coalesce("parent__name", "name"), F("parent").asc(nulls_first=True), "name")
+    # OPTIMIZATION: Prefetch parent so name_in_tree doesn't trigger N+1 queries
+    list_select_related = ("parent",)
 
     def get_queryset(self, request):
         return Category.objects.select_related("parent").annotate(n_listings=Count("listings"))
@@ -68,6 +72,10 @@ class ListingAdmin(admin.ModelAdmin):
     list_filter = ("status", "listing_type", "category")
     search_fields = ("title", "seller__username")
     inlines = [ListingImageInline, ListingAttributeInline]
+    # OPTIMIZATION: Load related FKs in one query
+    list_select_related = ("seller", "category")
+    # OPTIMIZATION: Search for FKs instead of loading all users/categories
+    autocomplete_fields = ("seller", "category")
 
 
 admin.site.register(Bid)
@@ -79,18 +87,23 @@ class OrderAdmin(admin.ModelAdmin):
     list_display = ("id", "title", "buyer", "seller", "status", "total", "payment", "created_at")
     list_filter = ("status", "source", "created_at")
     search_fields = ("title", "buyer__username", "seller__username")
+    list_select_related = ("buyer", "seller", "payment")
+    autocomplete_fields = ("buyer", "seller", "payment")
 
 
 @admin.register(Review)
 class ReviewAdmin(admin.ModelAdmin):
     list_display = ("listing", "reviewer", "seller", "product_rating", "seller_rating", "created_at")
     list_filter = ("product_rating", "seller_rating")
+    list_select_related = ("listing", "reviewer", "seller")
+    autocomplete_fields = ("listing", "reviewer", "seller")
 
 
 @admin.register(PageView)
 class PageViewAdmin(admin.ModelAdmin):
     list_display = ("path", "user", "listing", "created_at")
     date_hierarchy = "created_at"
+    list_select_related = ("user", "listing")
 
 
 @admin.action(description="Confirm selected payments (complete the orders)")
@@ -116,6 +129,7 @@ class PaymentAdmin(admin.ModelAdmin):
     search_fields = ("reference", "provider_ref", "user__username", "phone")
     readonly_fields = ("reference", "created_at", "paid_at", "confirmed_at", "confirmed_by")
     actions = [confirm_payments, reject_payments]
+    list_select_related = ("user",)
 
 
 admin.site.register(CartItem)
@@ -124,10 +138,14 @@ admin.site.register(CartItem)
 @admin.register(SiteSettings)
 class SiteSettingsAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
-        return not SiteSettings.objects.exists()
+        if not hasattr(request, "_site_settings_exist"):
+            request._site_settings_exist = SiteSettings.objects.exists()
+        return not request._site_settings_exist
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
 admin.site.register(MediaAsset)
 admin.site.register(CampaignEntry)
 
@@ -143,6 +161,7 @@ class SearchEventAdmin(admin.ModelAdmin):
     list_display = ("query", "user", "results", "created_at")
     search_fields = ("query", "user__username")
     date_hierarchy = "created_at"
+    list_select_related = ("user",)
 
 
 from .models import AccountSecurity, AuditLog  # noqa: E402
@@ -156,6 +175,9 @@ class AccountSecurityAdmin(admin.ModelAdmin):
     list_editable = ("is_super_vendor",)
     readonly_fields = ("super_vendor_since",)
     actions = ["grant_super_vendor", "revoke_super_vendor"]
+    # OPTIMIZATION: Fetch user in the same query
+    list_select_related = ("user",)
+    autocomplete_fields = ("user",)
 
     @admin.action(description="Grant super vendor privilege")
     def grant_super_vendor(self, request, queryset):
@@ -184,6 +206,7 @@ class AuditLogAdmin(admin.ModelAdmin):
     list_display = ("created_at", "actor", "action", "target", "detail")
     list_filter = ("action",)
     readonly_fields = [f.name for f in AuditLog._meta.fields]
+    list_select_related = ("actor",)
 
     def has_add_permission(self, request):
         return False
@@ -206,6 +229,7 @@ class OutboundEmailAdmin(admin.ModelAdmin):
     search_fields = ("to_email",)
     exclude = ("body_text", "body_html")
     readonly_fields = [f.name for f in OutboundEmail._meta.fields if f.name not in ("body_text", "body_html")]
+    list_select_related = ("user",)
 
     def has_add_permission(self, request):
         return False
@@ -222,6 +246,8 @@ class ListingFeeAdmin(admin.ModelAdmin):
     list_display = ("listing", "seller", "covers_value", "percent", "amount", "status", "paid_at")
     list_filter = ("status",)
     readonly_fields = [f.name for f in ListingFee._meta.fields]
+    list_select_related = ("listing", "seller", "payment")
+    autocomplete_fields = ("listing", "seller")
 
     def has_add_permission(self, request):
         return False
@@ -234,6 +260,8 @@ class FilterOptionInline(admin.TabularInline):
     model = FilterOption
     extra = 3
     fields = ("value", "sort_order", "logo", "categories")
+    # OPTIMIZATION: Search for categories instead of loading them all
+    autocomplete_fields = ("categories",)
 
 
 class FilterParameterAdminForm(djforms.ModelForm):
@@ -259,7 +287,8 @@ class FilterParameterAdmin(admin.ModelAdmin):
     list_editable = ("is_active", "show_in_filter", "sort_order")
     list_filter = ("kind", "is_active", "categories")
     search_fields = ("name",)
-    filter_horizontal = ("categories",)
+    # OPTIMIZATION: Replace heavy dual-box widget with a search field
+    autocomplete_fields = ("categories",)
     inlines = [FilterOptionInline]
     fieldsets = (
         (None, {"fields": ("name", "kind", "unit", "quick_options")}),
@@ -269,10 +298,12 @@ class FilterParameterAdmin(admin.ModelAdmin):
 
     @admin.display(description="Applies to")
     def where(self, obj):
+        # OPTIMIZATION: Uses prefetched categories to avoid N+1 queries
         names = [c.full_name for c in obj.categories.all()]
         return ", ".join(names) if names else "Every category"
 
     def get_queryset(self, request):
+        # OPTIMIZATION: Fetch categories in one query for the list view
         return super().get_queryset(request).prefetch_related("categories__parent")
 
     def save_related(self, request, form, formsets, change):
@@ -294,8 +325,13 @@ class FilterOptionAdmin(admin.ModelAdmin):
     """Dedicated menu to manage brands and other filter options, including logos."""
     list_display = ("value", "parameter", "sort_order", "logo_preview")
     list_filter = ("parameter", "categories")
-    search_fields = ("value",)
+    search_fields = ("value", "parameter__name")
     list_editable = ("sort_order",)
+    # OPTIMIZATION: Fetch parameter in the same query
+    list_select_related = ("parameter",)
+    # OPTIMIZATION: Search instead of loading all categories
+    autocomplete_fields = ("categories", "parameter")
+
     @admin.display(description="Logo")
     def logo_preview(self, obj):
         if obj.logo:
@@ -312,6 +348,7 @@ class ChatMessageAdmin(admin.ModelAdmin):
     list_display = ("created_at", "order", "sender", "short_body", "read_at")
     search_fields = ("order__id", "sender__username", "body")
     readonly_fields = [f.name for f in ChatMessage._meta.fields]
+    list_select_related = ("order", "sender")
 
     @admin.display(description="Message")
     def short_body(self, obj):
