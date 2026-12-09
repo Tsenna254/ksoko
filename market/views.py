@@ -72,9 +72,12 @@ def listing_list(request):
         brand_param = FilterParameter.objects.filter(name__iexact="Brand").first()
         if brand_param:
             # Find brands that have active listings in this category (or its subcategories)
-            active_listing_ids = qs.values_list('pk', flat=True)
+            active_listings = Listing.objects.filter(
+                status=Listing.Status.ACTIVE,
+                category__in=current.family_ids()
+            )
             brand_option_ids = ListingAttribute.objects.filter(
-                listing__in=active_listing_ids,
+                listing__in=active_listings,
                 parameter=brand_param,
                 option__isnull=False
             ).values_list('option_id', flat=True)
