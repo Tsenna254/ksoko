@@ -23,7 +23,7 @@ BASIC_KEYS = ("min_price", "max_price", "cond", "type", "free_delivery", "cod", 
 
 
 def load_parameters():
-    return list(FilterParameter.objects.filter(is_active=True, show_in_filter=True).prefetch_related("options", "categories"))
+    return list(FilterParameter.objects.filter(is_active=True, show_in_filter=True).prefetch_related("options__categories", "categories"))
 
 
 def _dec(text):
@@ -124,24 +124,23 @@ def toolbar(request, current, specs):
     shown = [p for p in specs if p.applies_to(current)]
     options = {o.pk: o for p in specs for o in p.options.all()}
 
-    # --- NEW: Calculate which options actually have active listings in this category ---
+    # --- Calculate which options actually have active listings in this category ---
     active_attr_qs = ListingAttribute.objects.filter(
         listing__status=Listing.Status.ACTIVE,
         option__isnull=False
     )
     if current:
-        # If we are inside a category, only show options that exist in this category family
         active_attr_qs = active_attr_qs.filter(listing__category__in=current.family_ids())
 
     available_option_ids = set(active_attr_qs.values_list('option_id', flat=True).distinct())
 
-    # Keep currently selected options in the available list so the user can uncheck them
+    # Keep currently selected options so the user can uncheck them
     for p in specs:
         key = f"p{p.pk}"
         for x in GET.getlist(key):
             if x.isdigit():
                 available_option_ids.add(int(x))
-    # -----------------------------------------------------------------------------------
+    # ------------------------------------------------------------------------------
 
     sections, chips = [], []
     lo, hi = GET.get("min_price", ""), GET.get("max_price", "")
@@ -177,12 +176,18 @@ def toolbar(request, current, specs):
         key = f"p{p.pk}"
         chosen = {x for x in GET.getlist(key)}
 
-        # --- NEW: Filter the options shown in the sidebar to only those available ---
+        # Filter the options to only those available in this category
         if p.kind == FilterParameter.Kind.CHOICE:
-            param_options = [o for o in p.options.all() if o.pk in available_option_ids]
+            valid_categories = current.family_ids() if current else []
+            param_options = []
+            for o in p.options.all():
+                has_cats = o.categories.all()
+                # Option is valid if it has no categories assigned, or overlaps with the current category family
+                if not has_cats or any(c.pk in valid_categories for c in has_cats):
+                    if o.pk in available_option_ids:
+                        param_options.append(o)
         else:
             param_options = p.options.all()
-        # -----------------------------------------------------------------------------
 
         sections.append({
             "param": p, "key": key, "kind": p.kind,

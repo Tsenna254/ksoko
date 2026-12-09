@@ -233,7 +233,8 @@ from django import forms as djforms  # noqa: E402
 class FilterOptionInline(admin.TabularInline):
     model = FilterOption
     extra = 3
-    fields = ("value", "sort_order", "logo")  # Added logo here
+    fields = ("value", "sort_order", "logo", "categories")
+    filter_horizontal = ("categories",)
 
 
 class FilterParameterAdminForm(djforms.ModelForm):
@@ -296,6 +297,7 @@ class FilterOptionAdmin(admin.ModelAdmin):
     list_filter = ("parameter",)
     search_fields = ("value",)
     list_editable = ("sort_order",)
+    filter_horizontal = ("categories",)
 
     @admin.display(description="Logo")
     def logo_preview(self, obj):

@@ -82,8 +82,12 @@ def listing_list(request):
                 option__isnull=False
             ).values_list('option_id', flat=True)
 
+            # Filter by categories on the FilterOption itself
             brands = FilterOption.objects.filter(
-                pk__in=brand_option_ids
+                pk__in=brand_option_ids,
+                parameter=brand_param
+            ).filter(
+                Q(categories__in=current.family_ids()) | Q(categories__isnull=True)
             ).distinct().order_by('value')
     # ----------------------------------------
 

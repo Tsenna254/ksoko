@@ -891,6 +891,10 @@ class FilterOption(models.Model):
         upload_to=brand_logo_path, blank=True,
         help_text="Optional logo for this brand/option. Shown on the listing page carousel."
     )
+    categories = models.ManyToManyField(
+        Category, blank=True, related_name="filter_options",
+        help_text="Limit this brand to specific categories. Leave empty to show it everywhere."
+    )
 
     class Meta:
         ordering = ["sort_order", "value"]
