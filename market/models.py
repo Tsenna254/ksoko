@@ -711,7 +711,6 @@ class AccountSecurity(models.Model):
     email_verified = models.BooleanField(default=False)
     verified_at = models.DateTimeField(null=True, blank=True)
 
-    # ---- SUPER VENDOR ----
     is_super_vendor = models.BooleanField(
         default=False,
         help_text="Allow this vendor to add new brands and models while uploading listings.",
@@ -730,12 +729,10 @@ class AccountSecurity(models.Model):
 
     @classmethod
     def user_is_super_vendor(cls, user):
-        """True if the given user has the super vendor privilege."""
         if not user or not user.is_authenticated:
             return False
         sec = getattr(user, "security", None)
         return bool(sec and sec.is_super_vendor)
-    # ---- END SUPER VENDOR ----
 
     def __str__(self):
         return f"{self.user} ({'verified' if self.email_verified else 'unverified'})"
@@ -857,7 +854,6 @@ class FilterParameter(models.Model):
     def __str__(self):
         return self.name
 
-    # ---- SUPER VENDOR: friendlier duplicate message + trim ----
     def clean(self):
         self.name = (self.name or "").strip()
         if not self.name:
@@ -875,7 +871,6 @@ class FilterParameter(models.Model):
                 slug, n = f"{base}-{n}", n + 1
             self.slug = slug
         super().save(*args, **kwargs)
-    # ---- END SUPER VENDOR ----
 
     def applies_to(self, category):
         ids = {c.pk for c in self.categories.all()}
@@ -884,10 +879,18 @@ class FilterParameter(models.Model):
         return category is not None and (category.pk in ids or category.parent_id in ids)
 
 
+def brand_logo_path(instance, filename):
+    return f"brands/{uuid.uuid4().hex}{safe_ext(filename, IMAGE_EXTS, '.jpg')}"
+
+
 class FilterOption(models.Model):
     parameter = models.ForeignKey(FilterParameter, on_delete=models.CASCADE, related_name="options")
     value = models.CharField(max_length=60)
     sort_order = models.PositiveIntegerField(default=0)
+    logo = models.ImageField(
+        upload_to=brand_logo_path, blank=True,
+        help_text="Optional logo for this brand/option. Shown on the listing page carousel."
+    )
 
     class Meta:
         ordering = ["sort_order", "value"]

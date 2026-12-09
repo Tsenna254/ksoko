@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.db.models import Count, F
 from django.db.models.functions import Coalesce
+from django.utils.html import format_html
 
 from . import audit
 from .models import FilterOption, FilterParameter, ListingAttribute
@@ -147,7 +148,6 @@ class SearchEventAdmin(admin.ModelAdmin):
 from .models import AccountSecurity, AuditLog  # noqa: E402
 
 
-# ---- SUPER VENDOR: grant/revoke privilege from the admin ----
 @admin.register(AccountSecurity)
 class AccountSecurityAdmin(admin.ModelAdmin):
     list_display = ("user", "email_verified", "is_super_vendor", "super_vendor_since")
@@ -176,7 +176,6 @@ class AccountSecurityAdmin(admin.ModelAdmin):
                 audit.log(request, "vendor.revoke_super", sec.user.username)
                 n += 1
         self.message_user(request, f"{n} vendor(s) revoked.")
-# ---- END SUPER VENDOR ----
 
 
 @admin.register(AuditLog)
@@ -234,7 +233,7 @@ from django import forms as djforms  # noqa: E402
 class FilterOptionInline(admin.TabularInline):
     model = FilterOption
     extra = 3
-    fields = ("value", "sort_order")
+    fields = ("value", "sort_order", "logo")  # Added logo here
 
 
 class FilterParameterAdminForm(djforms.ModelForm):
@@ -288,6 +287,21 @@ class FilterParameterAdmin(admin.ModelAdmin):
                     order += 1
                     FilterOption.objects.create(parameter=obj, value=value, sort_order=order)
                     have.add(value.lower())
+
+
+@admin.register(FilterOption)
+class FilterOptionAdmin(admin.ModelAdmin):
+    """Dedicated menu to manage brands and other filter options, including logos."""
+    list_display = ("value", "parameter", "sort_order", "logo_preview")
+    list_filter = ("parameter",)
+    search_fields = ("value",)
+    list_editable = ("sort_order",)
+
+    @admin.display(description="Logo")
+    def logo_preview(self, obj):
+        if obj.logo:
+            return format_html('<img src="{}" style="height: 40px; border-radius: 4px; object-fit: contain; background: #fff; padding: 2px;" />', obj.logo.url)
+        return "No logo"
 
 
 from .models import ChatMessage  # noqa: E402
