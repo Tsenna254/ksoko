@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from django.db.models import Case, DecimalField, F, OuterRef, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce
 
-from .models import Category, FilterParameter, Listing, ListingFee
+from .models import Category, FilterParameter, Listing, ListingFee, ListingAttribute, FilterOption
 
 SORTS = [
     ("new", "Newest"), ("low", "Price: low to high"), ("high", "Price: high to low"),
@@ -124,6 +124,25 @@ def toolbar(request, current, specs):
     shown = [p for p in specs if p.applies_to(current)]
     options = {o.pk: o for p in specs for o in p.options.all()}
 
+    # --- NEW: Calculate which options actually have active listings in this category ---
+    active_attr_qs = ListingAttribute.objects.filter(
+        listing__status=Listing.Status.ACTIVE,
+        option__isnull=False
+    )
+    if current:
+        # If we are inside a category, only show options that exist in this category family
+        active_attr_qs = active_attr_qs.filter(listing__category__in=current.family_ids())
+
+    available_option_ids = set(active_attr_qs.values_list('option_id', flat=True).distinct())
+
+    # Keep currently selected options in the available list so the user can uncheck them
+    for p in specs:
+        key = f"p{p.pk}"
+        for x in GET.getlist(key):
+            if x.isdigit():
+                available_option_ids.add(int(x))
+    # -----------------------------------------------------------------------------------
+
     sections, chips = [], []
     lo, hi = GET.get("min_price", ""), GET.get("max_price", "")
     if _dec(lo) is not None or _dec(hi) is not None:
@@ -157,9 +176,17 @@ def toolbar(request, current, specs):
     for p in shown:
         key = f"p{p.pk}"
         chosen = {x for x in GET.getlist(key)}
+
+        # --- NEW: Filter the options shown in the sidebar to only those available ---
+        if p.kind == FilterParameter.Kind.CHOICE:
+            param_options = [o for o in p.options.all() if o.pk in available_option_ids]
+        else:
+            param_options = p.options.all()
+        # -----------------------------------------------------------------------------
+
         sections.append({
             "param": p, "key": key, "kind": p.kind,
-            "options": [{"id": o.pk, "value": o.value, "checked": str(o.pk) in chosen} for o in p.options.all()],
+            "options": [{"id": o.pk, "value": o.value, "checked": str(o.pk) in chosen} for o in param_options],
             "min": GET.get(key + "_min", ""), "max": GET.get(key + "_max", ""), "yes": GET.get(key) == "1",
         })
 

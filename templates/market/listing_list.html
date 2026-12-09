@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% load static market_extras category_tags %}
 {% block title %}{% if q %}Results for {{ q }}{% elif current_category %}{{ current_category.full_name }}{% else %}All listings{% endif %}{% endblock %}
 {% block head %}<style>
-/* Sub category carousel: three small tiles at a time, arrow buttons, and swipe on phones. */
+/* Sub category & brand carousel: three small tiles at a time, arrow buttons, and swipe on phones. */
 .catland > div { min-width: 0; }                      /* lets the page column shrink, so the row scrolls instead of stretching the page */
 .t2car { --t2gap: 10px; --t2w: 148px; position: relative; min-width: 0; width: min(100%, calc(3 * var(--t2w) + 2 * var(--t2gap))); }
 .t2car .t2grid { display: flex !important; gap: var(--t2gap); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
@@ -28,13 +28,23 @@
   </aside>
   <div>
     <div class="hd"><h2>{{ category_root.name }}</h2><a class="link" href="?category={{ category_root.slug }}#results">Shop {{ category_root.name }}</a></div>
-    {% with visible=subcategories|with_listings:current_category %}{% if visible %}<div class="t2car" role="region" aria-roledescription="carousel" aria-label="{{ category_root.name }} sub categories">
-      <button type="button" class="t2btn prev" aria-label="Previous sub categories" disabled><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+
+    <!-- BRAND CAROUSEL -->
+    {% if brands %}
+    <div class="t2car" role="region" aria-roledescription="carousel" aria-label="{{ category_root.name }} brands">
+      <button type="button" class="t2btn prev" aria-label="Previous brands" disabled><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="t2grid">
-      {% for sub in visible %}<a class="t2{% if sub == current_category %} on{% endif %}" href="?category={{ sub.slug }}#results"><span class="t2img">{% with img=sub|cat_image %}{% if img %}<img src="{{ img }}" alt="" loading="lazy">{% else %}<b>{{ sub.name|first }}</b>{% endif %}{% endwith %}</span>{{ sub.name }}</a>{% endfor %}
+      {% for brand in brands %}
+        <a class="t2" href="?{% if slug %}category={{ slug }}&{% endif %}param_{{ brand.parameter_id }}={{ brand.pk }}#results">
+          <span class="t2img"><b>{{ brand.value|first }}</b></span>{{ brand.value }}
+        </a>
+      {% endfor %}
       </div>
-      <button type="button" class="t2btn next" aria-label="Next sub categories"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    </div>{% endif %}{% endwith %}
+      <button type="button" class="t2btn next" aria-label="Next brands"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    {% endif %}
+    <!-- END BRAND CAROUSEL -->
+
     {% include "market/_banner.html" with title="Discover more in "|add:category_root.name sub="Shop the latest arrivals" href="?category="|add:category_root.slug|add:"#results" art="diamond" %}
   </div>
 </section>
@@ -92,7 +102,7 @@
 </script>
 <script>
 (function () {
-  // Sub category carousel: each arrow click moves the row by 3 tiles. Change PAGE to move a different number.
+  // Carousel: each arrow click moves the row by 3 tiles. Change PAGE to move a different number.
   var PAGE = 3;
   var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   Array.prototype.forEach.call(document.querySelectorAll(".t2car"), function (car) {

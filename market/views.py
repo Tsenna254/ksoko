@@ -17,7 +17,7 @@ from .throttle import limited, too_many
 from .recommend import recent_queries, record_search, recommend_for, personalisation_off
 from .forms import BidForm, ListingForm, RegisterForm, ReviewForm
 from .models import (AccountSecurity, Bid, Campaign, Category, Listing, MediaAsset,
-                     Order, Review, Watch)
+                     Order, Review, Watch, FilterParameter, FilterOption, ListingAttribute)
 
 
 def _limits():
@@ -65,11 +65,31 @@ def listing_list(request):
     suggested = recommend_for(request, 4)[0] if not page.object_list else []
     params = request.GET.copy()
     params.pop("page", None)
+
+    # ---- FETCH BRANDS FOR THE CAROUSEL ----
+    brands = []
+    if current:
+        brand_param = FilterParameter.objects.filter(name__iexact="Brand").first()
+        if brand_param:
+            # Find brands that have active listings in this category (or its subcategories)
+            active_listing_ids = qs.values_list('pk', flat=True)
+            brand_option_ids = ListingAttribute.objects.filter(
+                listing__in=active_listing_ids,
+                parameter=brand_param,
+                option__isnull=False
+            ).values_list('option_id', flat=True)
+
+            brands = FilterOption.objects.filter(
+                pk__in=brand_option_ids
+            ).distinct().order_by('value')
+    # ----------------------------------------
+
     context = {
         "page": page, "q": q, "slug": slug, "querystring": params.urlencode(), "suggested": suggested,
         "current_category": current,
         "category_root": (current.parent or current) if current else None,
         "subcategories": (current.parent or current).children.all() if current else [],
+        "brands": brands,
         "list_banner": MediaAsset.objects.filter(is_active=True, placement=MediaAsset.Placement.LISTINGS).first(),
     }
     context.update(filters.toolbar(request, current, specs))
@@ -108,7 +128,7 @@ def listing_detail(request, pk):
 
 @login_required
 def create_listing(request):
-    form = ListingForm(request.POST or None, request.FILES or None, user=request.user)   # ---- SUPER VENDOR ----
+    form = ListingForm(request.POST or None, request.FILES or None, user=request.user)
     if request.method == "POST" and form.is_valid():
         listing = form.save(seller=request.user)
         messages.success(request, "Your listing is live.")
@@ -118,7 +138,7 @@ def create_listing(request):
         return redirect(listing)
     return render(request, "market/listing_form.html", {
         "form": form, "listing": None, **_limits(),
-        "is_super_vendor": AccountSecurity.user_is_super_vendor(request.user),   # ---- SUPER VENDOR ----
+        "is_super_vendor": AccountSecurity.user_is_super_vendor(request.user),
     })
 
 
@@ -128,7 +148,7 @@ def edit_listing(request, pk):
     if listing.status != Listing.Status.ACTIVE:
         messages.error(request, "Sold or ended listings can't be edited.")
         return redirect(listing)
-    form = ListingForm(request.POST or None, request.FILES or None, instance=listing, user=request.user)   # ---- SUPER VENDOR ----
+    form = ListingForm(request.POST or None, request.FILES or None, instance=listing, user=request.user)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Listing updated.")
@@ -138,7 +158,7 @@ def edit_listing(request, pk):
         return redirect(listing)
     return render(request, "market/listing_form.html", {
         "form": form, "listing": listing, **_limits(),
-        "is_super_vendor": AccountSecurity.user_is_super_vendor(request.user),   # ---- SUPER VENDOR ----
+        "is_super_vendor": AccountSecurity.user_is_super_vendor(request.user),
     })
 
 
