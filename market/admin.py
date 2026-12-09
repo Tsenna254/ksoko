@@ -234,7 +234,6 @@ class FilterOptionInline(admin.TabularInline):
     model = FilterOption
     extra = 3
     fields = ("value", "sort_order", "logo", "categories")
-    filter_horizontal = ("categories",)
 
 
 class FilterParameterAdminForm(djforms.ModelForm):
@@ -258,7 +257,7 @@ class FilterParameterAdmin(admin.ModelAdmin):
     form = FilterParameterAdminForm
     list_display = ("name", "kind", "unit", "where", "required", "show_in_filter", "is_active", "sort_order")
     list_editable = ("is_active", "show_in_filter", "sort_order")
-    list_filter = ("kind", "is_active")
+    list_filter = ("kind", "is_active", "categories")
     search_fields = ("name",)
     filter_horizontal = ("categories",)
     inlines = [FilterOptionInline]
@@ -294,11 +293,9 @@ class FilterParameterAdmin(admin.ModelAdmin):
 class FilterOptionAdmin(admin.ModelAdmin):
     """Dedicated menu to manage brands and other filter options, including logos."""
     list_display = ("value", "parameter", "sort_order", "logo_preview")
-    list_filter = ("parameter",)
+    list_filter = ("parameter", "categories")
     search_fields = ("value",)
     list_editable = ("sort_order",)
-    filter_horizontal = ("categories",)
-
     @admin.display(description="Logo")
     def logo_preview(self, obj):
         if obj.logo:
