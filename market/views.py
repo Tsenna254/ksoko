@@ -16,7 +16,8 @@ from .cod import sync_cod_fee
 from .throttle import limited, too_many
 from .recommend import recent_queries, record_search, recommend_for, personalisation_off
 from .forms import BidForm, ListingForm, RegisterForm, ReviewForm
-from .models import Bid, Campaign, Category, Listing, MediaAsset, Order, Review, Watch
+from .models import (AccountSecurity, Bid, Campaign, Category, Listing, MediaAsset,
+                     Order, Review, Watch)
 
 
 def _limits():
@@ -53,7 +54,7 @@ def listing_list(request):
     slug = request.GET.get("category", "")
     current = Category.objects.select_related("parent").filter(slug=slug).first() if slug else None
     if slug:
-        qs = qs.filter(category__in=current.family_ids()) if current else qs.none()   # a main category includes its sub categories
+        qs = qs.filter(category__in=current.family_ids()) if current else qs.none()
 
     specs = filters.load_parameters()
     qs = filters.sort(filters.apply(qs, request.GET, specs), request.GET.get("sort", "new"))
@@ -72,7 +73,6 @@ def listing_list(request):
         "list_banner": MediaAsset.objects.filter(is_active=True, placement=MediaAsset.Placement.LISTINGS).first(),
     }
     context.update(filters.toolbar(request, current, specs))
-    # The picture-tile category page: only on a category's first page with no search and no filters applied.
     context["landing"] = bool(current and not q and not context["chips"] and page.number == 1)
     return render(request, "market/listing_list.html", context)
 
@@ -108,8 +108,7 @@ def listing_detail(request, pk):
 
 @login_required
 def create_listing(request):
-    # request.FILES carries the uploaded photos; the form validates them.
-    form = ListingForm(request.POST or None, request.FILES or None)
+    form = ListingForm(request.POST or None, request.FILES or None, user=request.user)   # ---- SUPER VENDOR ----
     if request.method == "POST" and form.is_valid():
         listing = form.save(seller=request.user)
         messages.success(request, "Your listing is live.")
@@ -117,7 +116,10 @@ def create_listing(request):
             messages.info(request, "One more step: pay the listing fee to switch on Pay on Delivery. Until then it sells prepaid.")
             return redirect("listing_fee_pay", pk=listing.pk)
         return redirect(listing)
-    return render(request, "market/listing_form.html", {"form": form, "listing": None, **_limits()})
+    return render(request, "market/listing_form.html", {
+        "form": form, "listing": None, **_limits(),
+        "is_super_vendor": AccountSecurity.user_is_super_vendor(request.user),   # ---- SUPER VENDOR ----
+    })
 
 
 @login_required
@@ -126,7 +128,7 @@ def edit_listing(request, pk):
     if listing.status != Listing.Status.ACTIVE:
         messages.error(request, "Sold or ended listings can't be edited.")
         return redirect(listing)
-    form = ListingForm(request.POST or None, request.FILES or None, instance=listing)
+    form = ListingForm(request.POST or None, request.FILES or None, instance=listing, user=request.user)   # ---- SUPER VENDOR ----
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Listing updated.")
@@ -134,7 +136,10 @@ def edit_listing(request, pk):
             messages.info(request, "Pay on Delivery needs a listing fee for this item's value before it switches on.")
             return redirect("listing_fee_pay", pk=listing.pk)
         return redirect(listing)
-    return render(request, "market/listing_form.html", {"form": form, "listing": listing, **_limits()})
+    return render(request, "market/listing_form.html", {
+        "form": form, "listing": listing, **_limits(),
+        "is_super_vendor": AccountSecurity.user_is_super_vendor(request.user),   # ---- SUPER VENDOR ----
+    })
 
 
 @login_required
@@ -144,7 +149,7 @@ def delete_listing(request, pk):
         messages.error(request, "Listings with bids or sales can't be deleted.")
         return redirect(listing)
     if request.method == "POST":
-        listing.delete()  # photo files are removed by the post_delete signal
+        listing.delete()
         messages.success(request, "Listing deleted.")
         return redirect("my_listings")
     return render(request, "market/listing_confirm_delete.html", {"listing": listing})
@@ -204,9 +209,6 @@ def toggle_watch(request, pk):
 def watchlist(request):
     ids = Watch.objects.filter(user=request.user).values_list("listing_id", flat=True)
     return render(request, "market/watchlist.html", {"items": _listings().filter(pk__in=ids)})
-
-
-
 
 
 # ---- Orders, ratings and vendor profiles -----------------------------------

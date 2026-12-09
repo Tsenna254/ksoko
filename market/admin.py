@@ -37,19 +37,18 @@ class CategoryAdmin(admin.ModelAdmin):
     search_fields = ("name", "parent__name")
     fields = ("name", "parent", "image", "slug")
     inlines = [SubcategoryInline]
-    # The admin applies its own ordering over the queryset's, so say it here: each main category, then its sub categories.
     ordering = (Coalesce("parent__name", "name"), F("parent").asc(nulls_first=True), "name")
 
     def get_queryset(self, request):
         return Category.objects.select_related("parent").annotate(n_listings=Count("listings"))
 
     def get_inline_instances(self, request, obj=None):
-        if obj is not None and obj.parent_id:      # a sub category can't have sub categories of its own
+        if obj is not None and obj.parent_id:
             return []
         return super().get_inline_instances(request, obj)
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
-        if db_field.name == "parent":              # only main categories can be a parent
+        if db_field.name == "parent":
             kwargs["queryset"] = Category.objects.top()
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
@@ -97,7 +96,7 @@ class PageViewAdmin(admin.ModelAdmin):
 def confirm_payments(modeladmin, request, queryset):
     done = 0
     for p in queryset:
-        if p.confirm(request.user):      # only payments the customer has paid
+        if p.confirm(request.user):
             audit.log(request, "payment.confirm", p.reference, "via Django admin")
             done += 1
     modeladmin.message_user(request, f"{done} payment(s) confirmed.")
@@ -124,7 +123,7 @@ admin.site.register(CartItem)
 @admin.register(SiteSettings)
 class SiteSettingsAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
-        return not SiteSettings.objects.exists()   # there is only ever one set of site settings
+        return not SiteSettings.objects.exists()
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -147,7 +146,37 @@ class SearchEventAdmin(admin.ModelAdmin):
 
 from .models import AccountSecurity, AuditLog  # noqa: E402
 
-admin.site.register(AccountSecurity)
+
+# ---- SUPER VENDOR: grant/revoke privilege from the admin ----
+@admin.register(AccountSecurity)
+class AccountSecurityAdmin(admin.ModelAdmin):
+    list_display = ("user", "email_verified", "is_super_vendor", "super_vendor_since")
+    list_filter = ("is_super_vendor", "email_verified")
+    search_fields = ("user__username", "user__email")
+    list_editable = ("is_super_vendor",)
+    readonly_fields = ("super_vendor_since",)
+    actions = ["grant_super_vendor", "revoke_super_vendor"]
+
+    @admin.action(description="Grant super vendor privilege")
+    def grant_super_vendor(self, request, queryset):
+        n = 0
+        for sec in queryset:
+            if not sec.is_super_vendor:
+                sec.grant_super_vendor()
+                audit.log(request, "vendor.grant_super", sec.user.username)
+                n += 1
+        self.message_user(request, f"{n} vendor(s) granted super vendor privilege.")
+
+    @admin.action(description="Revoke super vendor privilege")
+    def revoke_super_vendor(self, request, queryset):
+        n = 0
+        for sec in queryset:
+            if sec.is_super_vendor:
+                sec.revoke_super_vendor()
+                audit.log(request, "vendor.revoke_super", sec.user.username)
+                n += 1
+        self.message_user(request, f"{n} vendor(s) revoked.")
+# ---- END SUPER VENDOR ----
 
 
 @admin.register(AuditLog)
@@ -219,6 +248,9 @@ class FilterParameterAdminForm(djforms.ModelForm):
         model = FilterParameter
         fields = "__all__"
 
+    def clean_name(self):
+        return (self.cleaned_data.get("name") or "").strip()
+
 
 @admin.register(FilterParameter)
 class FilterParameterAdmin(admin.ModelAdmin):
@@ -251,7 +283,7 @@ class FilterParameterAdmin(admin.ModelAdmin):
         if obj.kind == FilterParameter.Kind.CHOICE and lines:
             have = {o.value.lower() for o in obj.options.all()}
             order = obj.options.count()
-            for value in dict.fromkeys(lines):                       # keeps the typed order, drops repeats
+            for value in dict.fromkeys(lines):
                 if value.lower() not in have:
                     order += 1
                     FilterOption.objects.create(parameter=obj, value=value, sort_order=order)

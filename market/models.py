@@ -22,11 +22,9 @@ MEDIA_EXTS = {".mp4", ".webm"}
 
 class CategoryQuerySet(models.QuerySet):
     def top(self):
-        """Main categories (those that are not sub categories)."""
         return self.filter(parent__isnull=True)
 
     def tree(self):
-        """Every category in display order: each main category followed by its sub categories."""
         return self.select_related("parent").order_by(Coalesce("parent__name", "name"), F("parent").asc(nulls_first=True), "name")
 
 
@@ -35,8 +33,6 @@ def category_image_path(instance, filename):
 
 
 class Category(models.Model):
-    """A main category, or (with a parent) a sub category such as Phones > Smartphones. Two levels only."""
-
     name = models.CharField(max_length=60)
     slug = models.SlugField(max_length=140, unique=True, blank=True)
     parent = models.ForeignKey(
@@ -84,7 +80,6 @@ class Category(models.Model):
         return f"{self.parent.name} \u203a {self.name}" if self.parent_id else self.name
 
     def family_ids(self):
-        """This category and its sub categories: what a search for it should include."""
         return [self.pk, *self.children.values_list("pk", flat=True)]
 
     def __str__(self):
@@ -93,13 +88,11 @@ class Category(models.Model):
 
 class ListingQuerySet(models.QuerySet):
     def active(self):
-        """Live listings: buy-it-now items, or auctions that have not ended."""
         return self.filter(status="active").filter(
             Q(listing_type="buy") | Q(ends_at__gt=timezone.now())
         )
 
     def with_counts(self):
-        """Adds bid counts plus product and vendor rating figures to each listing."""
         seller_reviews = Review.objects.filter(seller=OuterRef("seller")).order_by().values("seller")
         return self.annotate(
             num_bids=Count("bids", distinct=True),
@@ -134,7 +127,6 @@ class Listing(models.Model):
     description = models.TextField(max_length=4000)
     condition = models.CharField(max_length=20, choices=Condition.choices, default=Condition.NEW)
     listing_type = models.CharField(max_length=10, choices=Type.choices, default=Type.BUY)
-    # For auctions this is the starting price and then the current highest bid.
     price = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal("1"))])
     original_price = models.DecimalField(
         max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("1"))]
@@ -174,7 +166,7 @@ class Listing(models.Model):
 
     @property
     def cover(self):
-        images = list(self.images.all())  # uses prefetch_related cache when present
+        images = list(self.images.all())
         return images[0] if images else None
 
     @property
@@ -185,12 +177,10 @@ class Listing(models.Model):
 
     @property
     def cod_covered(self):
-        """Value of this item already covered by paid Pay-on-Delivery listing fees."""
         return sum((f.covers_value for f in self.fees.all() if f.status == "paid"), Decimal("0"))
 
     @property
     def cod_active(self):
-        """Pay on Delivery is offered: the seller opted in and their one-time fee covers the item's current value."""
         return bool(self.allow_cod and self.listing_type == self.Type.BUY and self.quantity > 0
                     and self.cod_covered >= self.price * self.quantity)
 
@@ -200,7 +190,6 @@ class Listing(models.Model):
 
     @property
     def active_campaign(self):
-        """The running campaign this listing is discounted by, if any (uses prefetched entries)."""
         for entry in self.campaign_entries.all():
             if entry.applied:
                 return entry.campaign
@@ -215,9 +204,7 @@ class Listing(models.Model):
 
 
 def listing_image_path(instance, filename):
-    # Random file names stop customers overwriting each other's files and avoid
-    # trusting the original name.
-    ext = safe_ext(filename, IMAGE_EXTS, ".jpg")   # never trust the uploaded extension
+    ext = safe_ext(filename, IMAGE_EXTS, ".jpg")
     return f"listings/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{ext}"
 
 
@@ -263,8 +250,6 @@ class Watch(models.Model):
 
 
 class Order(models.Model):
-    """One completed transaction: a fixed-price purchase or a won auction."""
-
     class Source(models.TextChoices):
         BUY = "buy", "Buy it now"
         AUCTION = "auction", "Auction win"
@@ -303,7 +288,6 @@ class Order(models.Model):
 
     @property
     def chat_available(self):
-        """The buyer and seller may message each other once the buyer has paid, or chosen Pay on delivery."""
         pay = self.payment
         if pay is None or self.status == self.Status.CANCELLED:
             return False
@@ -311,8 +295,6 @@ class Order(models.Model):
 
 
 class ChatMessage(models.Model):
-    """One message in the chat between an order's buyer and seller (see market/chat.py)."""
-
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="chat_messages")
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
     body = models.CharField(max_length=1000)
@@ -328,17 +310,15 @@ class ChatMessage(models.Model):
 
 
 class SupportThread(models.Model):
-    """One live-chat conversation between a website visitor (signed in or not) and the support team."""
-
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     name = models.CharField(max_length=80)
     email = models.EmailField(blank=True)
     is_open = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(default=timezone.now)
     last_message_at = models.DateTimeField(default=timezone.now, db_index=True)
-    visitor_seen_at = models.DateTimeField(null=True, blank=True)      # when the visitor's page last checked for replies
-    staff_notified_at = models.DateTimeField(null=True, blank=True)    # when the owner was last emailed about this chat
-    visitor_emailed_at = models.DateTimeField(null=True, blank=True)   # when the visitor was last emailed a reply
+    visitor_seen_at = models.DateTimeField(null=True, blank=True)
+    staff_notified_at = models.DateTimeField(null=True, blank=True)
+    visitor_emailed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-last_message_at"]
@@ -357,7 +337,7 @@ class SupportMessage(models.Model):
     staff = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     body = models.CharField(max_length=1000)
     created_at = models.DateTimeField(default=timezone.now)
-    read_at = models.DateTimeField(null=True, blank=True)              # when the other side saw it
+    read_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["id"]
@@ -368,8 +348,6 @@ class SupportMessage(models.Model):
 
 
 class SupportStaffSeen(models.Model):
-    """When each staff member last had the support inbox open. It drives the visitor's "Online now" label."""
-
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
     seen_at = models.DateTimeField(default=timezone.now)
 
@@ -378,8 +356,6 @@ RATING = [MinValueValidator(1), MaxValueValidator(5)]
 
 
 class Review(models.Model):
-    """A buyer's rating of the product and of the vendor, one per order."""
-
     order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="review")
     listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="reviews")
     seller = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reviews_received")
@@ -394,11 +370,9 @@ class Review(models.Model):
 
 
 class PageView(models.Model):
-    """One page view, recorded by TrafficMiddleware for the admin dashboard."""
-
     path = models.CharField(max_length=300)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
-    session_key = models.CharField(max_length=40, blank=True, db_index=True)   # a keyed hash, never the real key
+    session_key = models.CharField(max_length=40, blank=True, db_index=True)
     visitor_id = models.CharField(max_length=40, blank=True, db_index=True)
     listing = models.ForeignKey(Listing, null=True, blank=True, on_delete=models.SET_NULL, related_name="views")
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
@@ -419,8 +393,6 @@ class CartItem(models.Model):
 
 
 class Payment(models.Model):
-    """One payment covering one or more orders. Staff confirm it before orders complete."""
-
     class Method(models.TextChoices):
         MPESA = "mpesa", "M-Pesa"
         CARD = "card", "Card"
@@ -477,7 +449,6 @@ class Payment(models.Model):
         return self.status in (self.Status.AWAITING, self.Status.PAID, self.Status.COD_PENDING)
 
     def mark_paid(self, provider_ref, note=""):
-        """The customer has paid (M-Pesa code received or card charge verified). Staff still confirm."""
         if self.status != self.Status.AWAITING:
             return False
         self.status = self.Status.PAID
@@ -490,7 +461,6 @@ class Payment(models.Model):
 
     @transaction.atomic
     def mark_cod_delivered(self):
-        """The seller says the order was delivered and the cash collected. Staff still confirm."""
         if self.status != self.Status.COD_PENDING:
             return False
         self.status = self.Status.PAID
@@ -501,11 +471,6 @@ class Payment(models.Model):
 
     @transaction.atomic
     def confirm(self, staff=None, manual_reason=""):
-        """Staff verified the money arrived: complete the orders.
-
-        Only payments the customer has reported or made ("paid") can be confirmed. An unpaid payment can be
-        confirmed by hand only with a written reason, which is kept on the payment.
-        """
         if self.status == self.Status.PAID:
             pass
         elif self.status in (self.Status.AWAITING, self.Status.COD_PENDING) and manual_reason.strip():
@@ -517,12 +482,11 @@ class Payment(models.Model):
         self.confirmed_at, self.confirmed_by = now, staff
         self.save(update_fields=["status", "confirmed_at", "confirmed_by", "note"])
         self.orders.update(status=Order.Status.COMPLETED, completed_at=now)
-        self.listing_fees.update(status="paid", paid_at=now)     # a listing-fee payment switches Pay on Delivery on
+        self.listing_fees.update(status="paid", paid_at=now)
         return True
 
     @transaction.atomic
     def release(self, status, note=""):
-        """End an unsuccessful payment: restock cancelled purchases, re-open won auctions for payment."""
         if not self.is_open:
             return False
         for order in list(self.orders.all()):
@@ -537,15 +501,13 @@ class Payment(models.Model):
                 if listing.status == Listing.Status.SOLD:
                     listing.status = Listing.Status.ACTIVE
                 listing.save(update_fields=["quantity", "status", "updated_at"])
-        self.listing_fees.update(payment=None)                    # an unpaid listing fee can be paid again later
+        self.listing_fees.update(payment=None)
         self.status = status
         if note:
             self.note = note[:255]
         self.save(update_fields=["status", "note"])
         return True
 
-
-# ---- Site branding, promotional media and campaigns --------------------------
 
 def site_image_path(instance, filename):
     return f"site/{timezone.now():%Y/%m}/{uuid.uuid4().hex}{safe_ext(filename, IMAGE_EXTS, '.jpg')}"
@@ -556,8 +518,6 @@ def promo_media_path(instance, filename):
 
 
 class SiteSettings(models.Model):
-    """One row holding the site's logo, background images and hero text. Edited from the admin menu."""
-
     site_name = models.CharField(max_length=60, default="Ksoko")
     logo = models.ImageField(upload_to=site_image_path, blank=True)
     hero_background = models.ImageField(upload_to=site_image_path, blank=True)
@@ -582,7 +542,6 @@ class SiteSettings(models.Model):
 
     @classmethod
     def load(cls):
-        # Always the oldest row, so the site and the editing forms can never disagree.
         return cls.objects.order_by("pk").first() or cls.objects.create()
 
     def __str__(self):
@@ -590,8 +549,6 @@ class SiteSettings(models.Model):
 
 
 class MediaAsset(models.Model):
-    """An uploaded promotional image or video shown on the site."""
-
     class Placement(models.TextChoices):
         HOME = "home", "Homepage banner"
         LISTINGS = "listings", "Top of listing pages"
@@ -623,8 +580,6 @@ def delete_media_file(sender, instance, **kwargs):
 
 
 class Campaign(models.Model):
-    """A promotion run by the store that sellers can opt in to, with a set discount."""
-
     name = models.CharField(max_length=80)
     slug = models.SlugField(max_length=90, unique=True, blank=True)
     description = models.TextField(blank=True, max_length=1000)
@@ -690,8 +645,6 @@ class Campaign(models.Model):
 
 
 class CampaignEntry(models.Model):
-    """A seller's listing taking part in a campaign."""
-
     class Status(models.TextChoices):
         PENDING = "pending", "Waiting for approval"
         APPROVED = "approved", "Approved"
@@ -713,14 +666,13 @@ class CampaignEntry(models.Model):
 
     @transaction.atomic
     def apply(self):
-        """Put the campaign discount on the listing (only while the campaign is live)."""
         if self.applied or self.status != self.Status.APPROVED or self.campaign.phase != "live":
             return False
         listing = Listing.objects.select_for_update().get(pk=self.listing_id)
         if listing.listing_type != Listing.Type.BUY or not listing.is_open:
             return False
         self.price_before, self.original_before = listing.price, listing.original_price
-        listing.original_price = listing.price          # shown as the crossed-out "was" price
+        listing.original_price = listing.price
         listing.price = self.campaign.discounted(listing.price)
         listing.save(update_fields=["price", "original_price", "updated_at"])
         self.applied = True
@@ -729,7 +681,6 @@ class CampaignEntry(models.Model):
 
     @transaction.atomic
     def restore(self):
-        """Take the discount off again and put the seller's own prices back."""
         if not self.applied:
             return False
         listing = Listing.objects.select_for_update().get(pk=self.listing_id)
@@ -737,17 +688,15 @@ class CampaignEntry(models.Model):
         listing.save(update_fields=["price", "original_price", "updated_at"])
         self.applied = False
         self.save(update_fields=["applied"])
-        from .cod import sync_cod_fee          # the restored price may need a bigger Pay-on-Delivery fee
+        from .cod import sync_cod_fee
         sync_cod_fee(listing)
         return True
 
 
 class SearchEvent(models.Model):
-    """One search a visitor made. Identified by user id, or an anonymous visitor id for guests."""
-
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="searches")
     visitor_id = models.CharField(max_length=40, blank=True, db_index=True)
-    ip_hash = models.CharField(max_length=40, blank=True, db_index=True)   # salted hash, never the raw IP address
+    ip_hash = models.CharField(max_length=40, blank=True, db_index=True)
     query = models.CharField(max_length=100)
     category = models.ForeignKey(Category, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     results = models.PositiveIntegerField(default=0)
@@ -757,20 +706,42 @@ class SearchEvent(models.Model):
         return self.query
 
 
-# ---- Accounts: email verification, trusted networks, audit trail ---------------------------
-
 class AccountSecurity(models.Model):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="security")
     email_verified = models.BooleanField(default=False)
     verified_at = models.DateTimeField(null=True, blank=True)
+
+    # ---- SUPER VENDOR ----
+    is_super_vendor = models.BooleanField(
+        default=False,
+        help_text="Allow this vendor to add new brands and models while uploading listings.",
+    )
+    super_vendor_since = models.DateTimeField(null=True, blank=True)
+
+    def grant_super_vendor(self):
+        self.is_super_vendor = True
+        self.super_vendor_since = timezone.now()
+        self.save(update_fields=["is_super_vendor", "super_vendor_since"])
+
+    def revoke_super_vendor(self):
+        self.is_super_vendor = False
+        self.super_vendor_since = None
+        self.save(update_fields=["is_super_vendor", "super_vendor_since"])
+
+    @classmethod
+    def user_is_super_vendor(cls, user):
+        """True if the given user has the super vendor privilege."""
+        if not user or not user.is_authenticated:
+            return False
+        sec = getattr(user, "security", None)
+        return bool(sec and sec.is_super_vendor)
+    # ---- END SUPER VENDOR ----
 
     def __str__(self):
         return f"{self.user} ({'verified' if self.email_verified else 'unverified'})"
 
 
 class KnownIP(models.Model):
-    """Networks (stored as keyed hashes) this account has signed in from after proving it with an emailed code."""
-
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="known_ips")
     ip_hash = models.CharField(max_length=40)
     first_seen = models.DateTimeField(default=timezone.now)
@@ -781,8 +752,6 @@ class KnownIP(models.Model):
 
 
 class VerificationCode(models.Model):
-    """A six-digit code emailed to a user. Only a keyed hash of the code is stored."""
-
     class Purpose(models.TextChoices):
         REGISTER = "register", "Email verification"
         LOGIN = "login", "Sign-in from a new network"
@@ -790,7 +759,7 @@ class VerificationCode(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="codes")
     purpose = models.CharField(max_length=10, choices=Purpose.choices)
     code_hash = models.CharField(max_length=40)
-    ip_hash = models.CharField(max_length=40, blank=True)       # sign-in codes only work from the network that asked
+    ip_hash = models.CharField(max_length=40, blank=True)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
     expires_at = models.DateTimeField()
     attempts = models.PositiveSmallIntegerField(default=0)
@@ -810,12 +779,6 @@ class AuditLog(models.Model):
 
 
 class OutboundEmail(models.Model):
-    """An email waiting to be sent, being sent, or already handled. See market/emailer.py.
-
-    The message text is kept only while the email is waiting (it contains a code or a reset link) and is
-    wiped as soon as the email is sent, fails for good, expires or is cancelled.
-    """
-
     class Kind(models.TextChoices):
         REGISTER_CODE = "register_code", "Email verification code"
         LOGIN_CODE = "login_code", "New-network sign-in code"
@@ -848,8 +811,6 @@ class OutboundEmail(models.Model):
 
 
 class ListingFee(models.Model):
-    """The one-time fee a seller pays (a percentage of the item's value) to offer Pay on Delivery."""
-
     class Status(models.TextChoices):
         UNPAID = "unpaid", "Unpaid"
         PAID = "paid", "Paid"
@@ -871,11 +832,7 @@ class ListingFee(models.Model):
         return f"{self.listing} fee KES {self.amount} ({self.status})"
 
 
-# ---- Filter parameters (set up in Django admin, filled in by sellers, used by shoppers) ----------
-
 class FilterParameter(models.Model):
-    """An attribute of products that shoppers can filter by, e.g. Brand, Storage or Waterproof."""
-
     class Kind(models.TextChoices):
         CHOICE = "choice", "Pick one from a list (brand, colour...)"
         NUMBER = "number", "A number (storage, screen size...)"
@@ -900,7 +857,17 @@ class FilterParameter(models.Model):
     def __str__(self):
         return self.name
 
+    # ---- SUPER VENDOR: friendlier duplicate message + trim ----
+    def clean(self):
+        self.name = (self.name or "").strip()
+        if not self.name:
+            raise ValidationError({"name": "Give the parameter a name."})
+        twin = FilterParameter.objects.filter(name__iexact=self.name).exclude(pk=self.pk).first()
+        if twin:
+            raise ValidationError({"name": f'A parameter named "{twin.name}" already exists.'})
+
     def save(self, *args, **kwargs):
+        self.name = (self.name or "").strip()
         if not self.slug:
             base = slugify(self.name)[:60] or "filter"
             slug, n = base, 2
@@ -908,10 +875,10 @@ class FilterParameter(models.Model):
                 slug, n = f"{base}-{n}", n + 1
             self.slug = slug
         super().save(*args, **kwargs)
+    # ---- END SUPER VENDOR ----
 
     def applies_to(self, category):
-        """Does this parameter belong with the given category (None means no category chosen yet)?"""
-        ids = {c.pk for c in self.categories.all()}          # uses prefetched categories when available
+        ids = {c.pk for c in self.categories.all()}
         if not ids:
             return True
         return category is not None and (category.pk in ids or category.parent_id in ids)
@@ -937,8 +904,6 @@ class FilterOption(models.Model):
 
 
 class ListingAttribute(models.Model):
-    """The value a seller gave for one filter parameter on one listing."""
-
     listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="attributes")
     parameter = models.ForeignKey(FilterParameter, on_delete=models.CASCADE, related_name="values")
     option = models.ForeignKey(FilterOption, null=True, blank=True, on_delete=models.CASCADE, related_name="+")

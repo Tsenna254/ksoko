@@ -15,7 +15,9 @@ from django.core.files.storage import default_storage
 from PIL import Image
 
 from . import emailer
-from .models import Campaign, Category, FilterParameter, Listing, ListingAttribute, ListingFee, ListingImage, MediaAsset, Payment, Review, SiteSettings
+from .models import (AccountSecurity, Campaign, Category, FilterOption, FilterParameter,
+                     Listing, ListingAttribute, ListingFee, ListingImage, MediaAsset,
+                     Payment, Review, SiteSettings)
 
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 DURATIONS = [("1", "1 day"), ("3", "3 days"), ("5", "5 days"), ("7", "7 days"), ("10", "10 days")]
@@ -62,9 +64,10 @@ class ListingForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
+        self.user = kwargs.pop("user", None)   # ---- SUPER VENDOR ----
         super().__init__(*args, **kwargs)
         f = self.fields
-        f["category"].queryset = Category.objects.tree()      # main categories, each followed by its sub categories
+        f["category"].queryset = Category.objects.tree()
         f["category"].empty_label = "Choose a category"
         f["delivery_fee"].required = False
         pct = f"{settings.COD_LISTING_FEE_PERCENT:f}"
@@ -74,24 +77,39 @@ class ListingForm(forms.ModelForm):
         f["images"].widget.attrs["accept"] = "image/jpeg,image/png,image/webp"
         if self.instance.pk:
             f["delete_images"].queryset = self.instance.images.all()
-            f["listing_type"].disabled = True      # the format can't change after listing
-            del f["duration"]                      # the end time is fixed once created
+            f["listing_type"].disabled = True
+            del f["duration"]
             f["free_delivery"].initial = self.instance.delivery_fee == 0
             if ListingFee.objects.filter(listing=self.instance, payment__status__in=["awaiting", "paid"]).exists():
-                for name in ("price", "quantity", "allow_cod"):      # a fee payment is in progress: don't change what it covers
+                for name in ("price", "quantity", "allow_cod"):
                     f[name].disabled = True
             in_campaign = self.instance.campaign_entries.filter(
                 status__in=["pending", "approved"], campaign__ends_at__gt=timezone.now()).exists()
             if self.instance.bids.exists() or in_campaign:
-                f["price"].disabled = True         # locked once people have bid or a campaign discount is on
+                f["price"].disabled = True
                 f["original_price"].disabled = True
         else:
             del f["delete_images"]
+
+        # ---- SUPER VENDOR: extra fields for privileged vendors ----
+        self.can_add_brand = AccountSecurity.user_is_super_vendor(self.user)
+        self.brand_param = FilterParameter.objects.filter(name__iexact="Brand").first()
+        self.model_param = FilterParameter.objects.filter(name__iexact="Model").first()
+        if self.can_add_brand:
+            self.fields["new_brand"] = forms.CharField(
+                required=False, max_length=60, label="Add a new brand",
+                help_text="Type a brand that isn't in the list. It will be created and used for this listing.",
+            )
+            self.fields["new_model"] = forms.CharField(
+                required=False, max_length=60, label="Add a new model (optional)",
+                help_text="Optional. Type a model name to add it under the chosen brand.",
+            )
+        # ---- END SUPER VENDOR ----
+
         self._build_param_fields()
 
     # ---- filter parameters defined in Django admin ----
     def _build_param_fields(self):
-        """One optional field per active parameter. The page shows only those that fit the chosen category."""
         self.params = list(FilterParameter.objects.filter(is_active=True).prefetch_related("options", "categories"))
         existing = {a.parameter_id: a for a in self.instance.attributes.all()} if self.instance.pk else {}
         for p in self.params:
@@ -114,7 +132,6 @@ class ListingForm(forms.ModelForm):
 
     @property
     def param_map(self):
-        """{category id: [parameter ids]} so the page can show the right fields as the category changes."""
         return {str(c.pk): [p.pk for p in self.params if p.applies_to(c)] for c in Category.objects.all()}
 
     def relevant_params(self, category):
@@ -133,7 +150,7 @@ class ListingForm(forms.ModelForm):
                 else:
                     values["yes"] = True
                 ListingAttribute.objects.update_or_create(listing=listing, parameter=p, defaults=values)
-            else:                                   # blank, or no longer fits the category
+            else:
                 ListingAttribute.objects.filter(listing=listing, parameter=p).delete()
 
     def clean_title(self):
@@ -154,7 +171,7 @@ class ListingForm(forms.ModelForm):
         for f in self.cleaned_data.get("images") or []:
             if f.size > limit:
                 raise forms.ValidationError(f"{f.name} is larger than {settings.MAX_IMAGE_MB} MB.")
-            checked = forms.ImageField().clean(f)  # Pillow confirms it is a real image
+            checked = forms.ImageField().clean(f)
             if checked.image.format not in ALLOWED_FORMATS:
                 raise forms.ValidationError(f"{f.name} must be a JPG, PNG or WebP image.")
             valid.append(checked)
@@ -165,7 +182,7 @@ class ListingForm(forms.ModelForm):
         ltype, price, orig = (data.get(k) for k in ("listing_type", "price", "original_price"))
 
         if ltype == Listing.Type.AUCTION:
-            data["quantity"] = 1  # an auction sells a single item
+            data["quantity"] = 1
             data["allow_cod"] = False
             if orig:
                 self.add_error("original_price", "Auctions can't show an original price.")
@@ -195,10 +212,52 @@ class ListingForm(forms.ModelForm):
         for p in self.params:
             name = f"param_{p.pk}"
             if p.pk not in relevant:
-                data.pop(name, None)                # not for this category: ignore whatever was sent
+                data.pop(name, None)
             elif p.required and p.kind != FilterParameter.Kind.YESNO and data.get(name) in (None, ""):
                 self.add_error(name, f"Please fill in {p.name} for this category.")
+
+        # ---- SUPER VENDOR: only super vendors may submit new_brand / new_model ----
+        if not self.can_add_brand and (data.get("new_brand") or data.get("new_model")):
+            raise forms.ValidationError("You are not allowed to add new brands or models.")
+        if self.can_add_brand:
+            brand = (data.get("new_brand") or "").strip()
+            model = (data.get("new_model") or "").strip()
+            if brand and not self.brand_param:
+                self.add_error("new_brand", "Brands aren't set up as a filter yet. Ask staff to create one.")
+            if model and not self.model_param:
+                self.add_error("new_model", "Models aren't set up as a filter yet. Ask staff to create one.")
+        # ---- END SUPER VENDOR ----
         return data
+
+    # ---- SUPER VENDOR: create any brand/model the vendor typed ----
+    def _save_new_brand_and_model(self, listing):
+        brand_name = (self.cleaned_data.get("new_brand") or "").strip()
+        model_name = (self.cleaned_data.get("new_model") or "").strip()
+        if not brand_name and not model_name:
+            return
+
+        if brand_name and self.brand_param:
+            param, _ = FilterParameter.objects.get_or_create(
+                name__iexact=brand_name,
+                defaults={"name": brand_name, "kind": FilterParameter.Kind.CHOICE},
+            )
+            opt, _ = FilterOption.objects.get_or_create(
+                parameter=param, value__iexact=brand_name,
+                defaults={"value": brand_name},
+            )
+            ListingAttribute.objects.update_or_create(
+                listing=listing, parameter=param, defaults={"option": opt},
+            )
+
+        if model_name and self.model_param:
+            opt, _ = FilterOption.objects.get_or_create(
+                parameter=self.model_param, value__iexact=model_name,
+                defaults={"value": model_name},
+            )
+            ListingAttribute.objects.update_or_create(
+                listing=listing, parameter=self.model_param, defaults={"option": opt},
+            )
+    # ---- END SUPER VENDOR ----
 
     @transaction.atomic
     def save(self, seller=None):
@@ -217,6 +276,8 @@ class ListingForm(forms.ModelForm):
         for f in self.cleaned_data.get("images") or []:
             ListingImage.objects.create(listing=listing, image=f)
         self._save_params(listing)
+        if self.can_add_brand:
+            self._save_new_brand_and_model(listing)
         return listing
 
 
@@ -269,7 +330,7 @@ class CheckoutForm(forms.Form):
 
     def __init__(self, *args, cod_reason="", **kwargs):
         super().__init__(*args, **kwargs)
-        self.cod_reason = cod_reason      # why Pay on Delivery can't be used for this order, if it can't
+        self.cod_reason = cod_reason
 
     def clean(self):
         data = super().clean()
@@ -350,7 +411,7 @@ class SiteSettingsForm(forms.ModelForm):
         data = super().clean()
         for name in self.IMAGE_FIELDS:
             f = data.get(name)
-            if f and hasattr(f, "size") and name in self.files:   # only newly uploaded files
+            if f and hasattr(f, "size") and name in self.files:
                 try:
                     _check_image(f, settings.MAX_PROMO_IMAGE_MB, self.fields[name].label)
                 except forms.ValidationError as exc:
@@ -359,7 +420,7 @@ class SiteSettingsForm(forms.ModelForm):
 
     def save(self, commit=True):
         site = super().save(commit)
-        for name, old in self._old.items():           # tidy up files that were replaced or removed
+        for name, old in self._old.items():
             if old and old != getattr(site, name).name:
                 default_storage.delete(old)
         return site
@@ -384,7 +445,7 @@ class MediaForm(forms.ModelForm):
             f.seek(0)
             is_mp4 = ext == ".mp4" and head[4:8] == b"ftyp"
             is_webm = ext == ".webm" and head[:4] == b"\x1a\x45\xdf\xa3"
-            if not (is_mp4 or is_webm):                     # the file's contents must match its extension
+            if not (is_mp4 or is_webm):
                 raise forms.ValidationError("That doesn't look like a real MP4 or WebM video.")
             self.kind = MediaAsset.Kind.VIDEO
         else:

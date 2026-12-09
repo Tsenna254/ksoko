@@ -41,6 +41,21 @@
     </div>{% endfor %}
   </div>
   {{ form.param_map|json_script:"param-map" }}
+
+  {# ---- SUPER VENDOR: add a new brand / model on the fly ---- #}
+  {% if is_super_vendor %}
+  <div class="fld superbrand">
+    <label for="id_new_brand">Add a new brand (super vendor)</label>
+    {{ form.new_brand }}
+    <div class="err" role="alert">{{ form.new_brand.errors }}</div>
+    <label for="id_new_model" style="margin-top:10px;">Add a new model (optional)</label>
+    {{ form.new_model }}
+    <div class="err" role="alert">{{ form.new_model.errors }}</div>
+    <p class="help">Type a brand or model that isn’t in the list. It will be added and used for this listing.</p>
+  </div>
+  {% endif %}
+  {# ---- END SUPER VENDOR ---- #}
+
   <div class="fld"><label for="id_description">Description</label>{{ form.description }}
     <div class="help"><div class="err" id="e-description" role="alert">{{ form.description.errors }}</div><span id="dc">0/4000</span></div></div>
 </section>
@@ -197,7 +212,6 @@
   syncType();
 
   // Two-step category picker: choose a category, then (if it has any) a sub category.
-  // The normal category dropdown stays in the page, hidden, and still holds the value that gets submitted.
   fetch("{% url 'category_tree' %}",{credentials:"same-origin",headers:{"Accept":"application/json"}})
     .then(function(r){if(!r.ok)throw new Error("bad response");return r.json()})
     .then(buildPicker)
@@ -223,7 +237,7 @@
       if(c&&c.children.length){
         sub.innerHTML="";sub.appendChild(opt("","Choose a sub category…"));
         c.children.forEach(function(x){sub.appendChild(opt(x.id,x.name))});
-        showSub(true);catSel.value="";            // not complete until a sub category is chosen
+        showSub(true);catSel.value="";
       }else{
         showSub(false);sub.innerHTML="";catSel.value=main.value;
       }
@@ -232,10 +246,9 @@
     main.addEventListener("change",function(){setErr("category","");syncSub(true)});
     sub.addEventListener("change",function(){setErr("category","");catSel.value=sub.value;fire()});
 
-    // Start from whatever the form already holds (editing a listing, or the page re-shown after an error).
     var cur=parseInt(catSel.value,10);
     if(parentOf[cur]){main.value=String(parentOf[cur]);syncSub(false);sub.value=String(cur);catSel.value=String(cur)}
-    else if(byId[cur]){main.value=String(cur);syncSub(false);if(byId[cur].children.length)catSel.value=String(cur)}  // keep an older main-level choice until changed
+    else if(byId[cur]){main.value=String(cur);syncSub(false);if(byId[cur].children.length)catSel.value=String(cur)}
 
     catSel.style.display="none";
     var lab=document.querySelector('label[for="id_category"]');if(lab)lab.htmlFor="id_main_category";
