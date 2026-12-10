@@ -1,26 +1,411 @@
-{% extends "base.html" %}{% load humanize %}
-{% block title %}My sales{% endblock %}
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block title %}My Sales - Ksoko{% endblock %}
+
+{% block head %}
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          ksoko: {
+            cream: '#FAF5ED', creamDark: '#F3E9DA', card: '#FFFDF9', border: '#E8DEC8',
+            orange: '#F57C00', orangeHover: '#E06E00', orangeLight: '#FFF2E2',
+            green: '#216E39', greenHover: '#1A592E', greenLight: '#E7F4EB',
+            gold: '#FBC02D', goldLight: '#FEF7DF',
+            brown: '#3E2415', brownMuted: '#6D5446', brownLight: '#8E7566'
+          }
+        },
+        fontFamily: {
+          sans: ['Inter', 'system-ui', 'sans-serif'],
+          display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif']
+        }
+      }
+    }
+  };
+</script>
+<style>
+  body { background-color: #FAF5ED; }
+  .ksoko-stripe-bar {
+    height: 10px; width: 100%;
+    background: repeating-linear-gradient(to right, #F57C00 0px, #F57C00 32px, #FBC02D 32px, #FBC02D 64px, #216E39 64px, #216E39 96px, #3E2415 96px, #3E2415 128px);
+  }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="hd" style="margin-top:28px"><h2>My sales</h2><a class="ghost" href="{% url 'my_listings' %}">My listings</a></div>
-{% for r in rows %}{% with p=r.payment %}
-<article class="salecard">
-  <div class="salehead">
-    <div><strong>{{ p.reference }}</strong> <span class="pill {{ p.status }}">{{ p.get_status_display }}</span>
-      <span class="meta">{{ p.created_at|date:"j M Y, H:i" }} · buyer {{ p.user.username }}</span></div>
-    <strong>KES {{ r.total|floatformat:0|intcomma }}</strong>
-  </div>
-  <ul class="slist">{% for o in r.orders %}<li><span>{{ o.title }}{% if o.quantity > 1 %} × {{ o.quantity }}{% endif %}{% if o.chat_available %} · <a href="{% url 'order_chat' o.pk %}">Chat with buyer</a>{% endif %}</span><span>KES {{ o.total|floatformat:0|intcomma }}</span></li>{% endfor %}</ul>
-  {% if r.show_details %}
-    <p class="meta">Deliver to <strong>{{ p.delivery_phone }}</strong>, {{ p.delivery_address }}</p>
-  {% else %}<p class="meta">Waiting for the buyer’s payment. Delivery details appear once they’ve paid.</p>{% endif %}
-  {% if p.method == "cod" and p.status == "cod_pending" %}
-    <p class="msg success">Pay on Delivery: collect <strong>KES {{ p.amount|floatformat:0|intcomma }}</strong> in cash when you deliver.</p>
-    {% if p.note %}<p class="meta">{{ p.note }}</p>{% endif %}
-    <div class="acts">
-      <form method="post" action="{% url 'sale_delivered' p.reference %}" onsubmit="return confirm('Confirm you delivered the order and collected the cash?')">{% csrf_token %}<button class="solid sm">Delivered, cash collected</button></form>
-      <form method="post" action="{% url 'sale_failed' p.reference %}" class="manual">{% csrf_token %}<input name="reason" maxlength="150" placeholder="Why couldn’t you deliver?" aria-label="Reason"><button class="ghost sm">Delivery failed</button></form>
+<main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9">
+
+  <!-- Page Title & Controls Bar -->
+  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-7">
+    <div>
+      <div class="flex items-center gap-3">
+        <h1 class="font-display font-extrabold text-2xl sm:text-3xl text-ksoko-brown tracking-tight">My sales</h1>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-ksoko-greenLight text-ksoko-green border border-ksoko-green/20">
+          <span class="w-1.5 h-1.5 rounded-full bg-ksoko-green"></span>
+          Seller Active
+        </span>
+      </div>
+      <p class="text-sm text-ksoko-brownMuted mt-1">
+        Track your revenue, order fulfillment, buyer delivery details, and listing performance.
+      </p>
     </div>
-  {% elif p.method == "cod" and p.status == "paid" %}<p class="meta">Marked delivered. Waiting for our team to confirm.</p>{% endif %}
-</article>{% endwith %}
-{% empty %}<p class="empty">No sales yet. When someone buys your items they show up here with their delivery details.</p>{% endfor %}
+
+    <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+      <a href="{% url 'my_listings' %}" class="border-[1.5px] border-ksoko-orange text-ksoko-orange hover:bg-ksoko-orange hover:text-white font-bold text-xs sm:text-sm px-5 py-2 rounded-full transition-colors">
+        My listings
+      </a>
+    </div>
+  </div>
+
+  {% if has_sales %}
+  <!-- ======================== POPULATED ANALYTICS DASHBOARD ======================== -->
+  <div class="space-y-6">
+
+    <!-- 1. Top 4 KPI Summary Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <!-- Total Revenue -->
+      <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-ksoko-brownMuted">Total Revenue</span>
+          <div class="w-9 h-9 rounded-xl bg-ksoko-orangeLight text-ksoko-orange flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          </div>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <h2 class="font-display font-extrabold text-2xl sm:text-[26px] text-ksoko-brown">KES {{ total_revenue|intcomma }}</h2>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-xs">
+          <span class="text-ksoko-brownMuted">Completed order revenue</span>
+        </div>
+      </div>
+
+      <!-- Completed Orders -->
+      <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-ksoko-brownMuted">Completed Orders</span>
+          <div class="w-9 h-9 rounded-xl bg-ksoko-greenLight text-ksoko-green flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+          </div>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2.5">
+          <h2 class="font-display font-extrabold text-2xl sm:text-[26px] text-ksoko-brown">{{ completed_count }}</h2>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-xs">
+          <span class="text-ksoko-brownMuted">All-time completed orders</span>
+        </div>
+      </div>
+
+      <!-- Average Order Value -->
+      <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-ksoko-brownMuted">Avg. Order Value</span>
+          <div class="w-9 h-9 rounded-xl bg-ksoko-goldLight text-[#B27B00] flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+          </div>
+        </div>
+        <div class="mt-3">
+          <h2 class="font-display font-extrabold text-2xl sm:text-[26px] text-ksoko-brown">KES {{ avg_order_value|floatformat:0|intcomma }}</h2>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-xs">
+          <span class="text-ksoko-brownMuted">Per completed order</span>
+        </div>
+      </div>
+
+      <!-- Payout Tracking -->
+      <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-ksoko-brownMuted">Payout Tracking</span>
+          <div class="w-9 h-9 rounded-xl bg-[#F3E9DA] text-ksoko-brown flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+          </div>
+        </div>
+        <div class="mt-3 flex items-baseline justify-between gap-2">
+          <h2 class="font-display font-extrabold text-xl sm:text-2xl text-ksoko-brown">Not tracked</h2>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-xs">
+          <span class="font-semibold text-ksoko-brown">Conv. Rate: <strong class="text-ksoko-green">{{ conversion_rate }}%</strong></span>
+          <span class="text-ksoko-brownMuted">No payout records available</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Charts Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div class="lg:col-span-2 bg-ksoko-card rounded-2xl border border-ksoko-border p-5 sm:p-6 shadow-sm flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+          <div>
+            <h3 class="font-display font-bold text-lg text-ksoko-brown">Sales & Revenue Performance</h3>
+            <p class="text-xs text-ksoko-brownMuted mt-0.5">Daily gross revenue in KES across your active listings</p>
+          </div>
+        </div>
+        <div class="relative w-full h-64 sm:h-72">
+          <canvas id="salesTrendChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="font-display font-bold text-lg text-ksoko-brown">Sales by Category</h3>
+          </div>
+          <p class="text-xs text-ksoko-brownMuted mb-4">Revenue distribution across ksoko departments</p>
+        </div>
+        <div class="relative w-full h-48 flex items-center justify-center">
+          <canvas id="categoryDonutChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Recent Sales Table & Top Listings -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+      <!-- Recent Orders & COD Actions -->
+      <div class="lg:col-span-2 bg-ksoko-card rounded-2xl border border-ksoko-border shadow-sm overflow-hidden flex flex-col">
+        <div class="p-5 sm:px-6 border-b border-ksoko-border">
+          <h3 class="font-display font-bold text-lg text-ksoko-brown">Recent Sales & Delivery Details</h3>
+          <p class="text-xs text-ksoko-brownMuted mt-0.5">Manage buyer deliveries, dispatch status, and order receipts</p>
+        </div>
+        <div class="overflow-x-auto flex-1">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-[#F6EFE4] text-[11px] font-bold uppercase tracking-wider text-ksoko-brownMuted border-b border-ksoko-border">
+                <th class="py-3 px-4 sm:px-6">Order & Item</th>
+                <th class="py-3 px-4">Buyer</th>
+                <th class="py-3 px-4">Amount</th>
+                <th class="py-3 px-4 text-right">Status / Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-ksoko-border/60 text-sm">
+              {% for order in recent_orders %}
+              <tr class="hover:bg-[#FAF5ED]/80 transition-colors">
+                <td class="py-3.5 px-4 sm:px-6">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-ksoko-orange">#{{ order.id }}</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[#F3E9DA] text-ksoko-brown">{{ order.listing.category.name|default:"Item" }}</span>
+                  </div>
+                  <a href="{{ order.listing.get_absolute_url }}" class="font-bold text-ksoko-brown hover:text-ksoko-orange text-left mt-1 block line-clamp-1">
+                    {{ order.title }}
+                  </a>
+                  <span class="text-[11px] text-ksoko-brownMuted">{{ order.created_at|date:"M d, Y" }}</span>
+                </td>
+                <td class="py-3.5 px-4">
+                  <div class="font-semibold text-ksoko-brown">{{ order.buyer.username }}</div>
+                  {% if order.payment and order.payment.status == 'cod_pending' or order.payment and order.payment.status == 'paid' or order.payment and order.payment.status == 'confirmed' %}
+                    <div class="mt-1 text-[11px] text-ksoko-brownMuted">
+                      Deliver to {{ order.payment.delivery_phone }}, {{ order.payment.delivery_address }}
+                    </div>
+                  {% elif order.payment and order.payment.status == 'awaiting' %}
+                    <div class="mt-1 text-[11px] text-ksoko-brownMuted">Waiting for buyer payment; delivery details are hidden.</div>
+                  {% endif %}
+                  {% if order.chat_available %}
+                    <a href="{% url 'order_chat' order.pk %}" class="mt-1 inline-block text-[11px] font-semibold text-ksoko-orange hover:underline">Chat with buyer</a>
+                  {% endif %}
+                </td>
+                <td class="py-3.5 px-4 font-display font-bold text-ksoko-brown whitespace-nowrap">
+                  KES {{ order.total|intcomma }}
+                </td>
+                <td class="py-3.5 px-4 sm:px-6 text-right">
+
+                  {% if order.payment and order.payment.method == 'cod' and order.payment.status == 'cod_pending' %}
+                    <!-- COD ACTIONS -->
+                    <div class="flex items-center justify-end gap-2">
+                      <form method="post" action="{% url 'sale_delivered' order.payment.reference %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" class="px-3 py-1.5 rounded-full bg-ksoko-green hover:bg-ksoko-greenHover text-white text-xs font-bold transition-colors shadow-sm">Mark Delivered</button>
+                      </form>
+                      <button onclick="reportFailure('{{ order.payment.reference }}')" class="px-3 py-1.5 rounded-full border border-ksoko-orange text-ksoko-orange hover:bg-ksoko-orangeLight text-xs font-bold transition-colors">Report Failed</button>
+                    </div>
+
+                  {% elif order.status == 'completed' %}
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-ksoko-greenLight text-ksoko-green">
+                      <span class="w-1.5 h-1.5 rounded-full bg-ksoko-green"></span>Delivered
+                    </span>
+                  {% elif order.status == 'pending' or order.status == 'unpaid' %}
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-ksoko-orangeLight text-ksoko-orange">
+                      <span class="w-1.5 h-1.5 rounded-full bg-ksoko-orange"></span>Pending
+                    </span>
+                  {% else %}
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600">
+                      {{ order.get_status_display }}
+                    </span>
+                  {% endif %}
+
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="py-8 text-center text-ksoko-brownMuted text-sm">No recent orders found.</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Top Items -->
+      <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <h3 class="font-display font-bold text-lg text-ksoko-brown">Top Performing Items</h3>
+          </div>
+          <p class="text-xs text-ksoko-brownMuted mb-4">Your highest-converting listings & auction wins</p>
+
+          <div class="space-y-3.5">
+            {% for item in top_listings %}
+            <div class="p-3 rounded-xl bg-[#FAF5ED]/90 border border-ksoko-border/80 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-white border border-ksoko-border flex items-center justify-center font-display font-extrabold text-xs text-ksoko-brown shrink-0">
+                  #{{ forloop.counter }}
+                </div>
+                <div class="min-w-0">
+                  <p class="font-bold text-xs sm:text-sm text-ksoko-brown truncate" title="{{ item.listing__title }}">{{ item.listing__title }}</p>
+                  <p class="text-[11px] text-ksoko-brownMuted mt-0.5">{{ item.sold }} sold</p>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <span class="font-display font-extrabold text-xs sm:text-sm text-ksoko-green block">KES {{ item.revenue|intcomma }}</span>
+                <span class="text-[10px] font-semibold text-ksoko-brownMuted">{{ item.listing__category__name|default:"Item" }}</span>
+              </div>
+            </div>
+            {% empty %}
+            <p class="text-sm text-ksoko-brownMuted">No data yet.</p>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+  {% else %}
+  <!-- ======================== EMPTY STATE ======================== -->
+  <div class="py-12 sm:py-16">
+    <div class="max-w-lg mx-auto bg-ksoko-card border border-ksoko-border rounded-3xl p-8 sm:p-10 text-center shadow-sm">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-ksoko-orangeLight text-ksoko-orange flex items-center justify-center mb-4">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
+      </div>
+      <h2 class="font-display font-bold text-xl text-ksoko-brown">No sales yet</h2>
+      <p class="text-sm text-ksoko-brownMuted mt-2 leading-relaxed">
+        No sales yet. When someone buys your items they show up here with their delivery details and live sales analytics.
+      </p>
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <a href="{% url 'sell' %}" class="bg-ksoko-orange hover:bg-ksoko-orangeHover text-white font-bold text-sm px-6 py-2.5 rounded-full shadow-sm transition-colors">
+          Sell an item
+        </a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+</main>
+{% endblock %}
+
+{% block scripts %}
+{% if has_sales %}
+{{ chart_labels|json_script:"chart-labels" }}
+{{ chart_revenue_data|json_script:"chart-revenue" }}
+{{ chart_orders_data|json_script:"chart-orders" }}
+{{ cat_labels|json_script:"cat-labels" }}
+{{ cat_data|json_script:"cat-data" }}
+{{ cat_colors|json_script:"cat-colors" }}
+
+<script>
+  // Handle COD Report Failed (Prompts for reason and submits hidden form)
+  function reportFailure(reference) {
+    const reason = prompt("Please enter the reason for the failed delivery:");
+    if (reason !== null) {
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = `/my/sales/${reference}/failed/`;
+
+      const csrfInput = document.createElement('input');
+      csrfInput.type = 'hidden';
+      csrfInput.name = 'csrfmiddlewaretoken';
+      csrfInput.value = '{{ csrf_token }}';
+
+      const reasonInput = document.createElement('input');
+      reasonInput.type = 'hidden';
+      reasonInput.name = 'reason';
+      reasonInput.value = reason || 'No reason provided';
+
+      form.appendChild(csrfInput);
+      form.appendChild(reasonInput);
+      document.body.appendChild(form);
+      form.submit();
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const labels = JSON.parse(document.getElementById('chart-labels').textContent);
+    const revData = JSON.parse(document.getElementById('chart-revenue').textContent);
+
+    // 1. Trend Chart
+    const trendCtx = document.getElementById('salesTrendChart').getContext('2d');
+    new Chart(trendCtx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Revenue (KES)',
+          data: revData,
+          backgroundColor: '#F57C00',
+          hoverBackgroundColor: '#E06E00',
+          borderRadius: 6,
+          maxBarThickness: 32
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#3E2415', padding: 12, cornerRadius: 8,
+            callbacks: { label: (ctx) => `Revenue: KES ${ctx.parsed.y.toLocaleString()}` }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#6D5446', font: { size: 11 } } },
+          y: {
+            beginAtZero: true, border: { display: false }, grid: { color: '#EFE5D6' },
+            ticks: { color: '#6D5446', callback: (val) => `KES ${val/1000}k` }
+          }
+        }
+      }
+    });
+
+    // 2. Donut Chart
+    const catLabels = JSON.parse(document.getElementById('cat-labels').textContent);
+    const catData = JSON.parse(document.getElementById('cat-data').textContent);
+    const catColors = JSON.parse(document.getElementById('cat-colors').textContent);
+
+    if (catLabels.length > 0) {
+      const donutCtx = document.getElementById('categoryDonutChart').getContext('2d');
+      new Chart(donutCtx, {
+        type: 'doughnut',
+        data: {
+          labels: catLabels,
+          datasets: [{
+            data: catData,
+            backgroundColor: catColors,
+            borderWidth: 2,
+            borderColor: '#FFFDF9',
+            hoverOffset: 4
+          }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '70%',
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+  });
+</script>
+{% endif %}
 {% endblock %}

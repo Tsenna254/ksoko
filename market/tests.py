@@ -131,6 +131,22 @@ class PayOnDeliveryTests(TestCase):
         self.assertTrue(payment.confirm(self.staff))             # staff confirm
         self.assertEqual(payment.orders.first().status, Order.Status.COMPLETED)
 
+    def test_seller_sales_shows_pending_cod_orders_before_first_completed_sale(self):
+        from market.models import AccountSecurity, CartItem
+        from market.payments import create_payments
+
+        self.pay_fee(self.item)
+        CartItem.objects.create(user=self.buyer, listing=self.fresh(self.item), quantity=1)
+        create_payments(self.buyer, "cod", "", "254712345678", "Westlands, Nairobi, house 5")
+
+        AccountSecurity.objects.create(user=self.seller, email_verified=True)
+        self.client.force_login(self.seller)
+        response = self.client.get(reverse("seller_sales"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Mark Delivered")
+        self.assertContains(response, "Westlands, Nairobi, house 5")
+
     def test_repeated_failed_deliveries_switch_pay_on_delivery_off(self):
         from market.cart import cart_summary
         from market.models import CartItem, Payment

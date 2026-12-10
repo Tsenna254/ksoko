@@ -1,29 +1,22 @@
-"""Pay on Delivery: the seller's listing fee, and the seller's side of cash-on-delivery orders.
-
-How it works
-  * A seller who turns on "Offer Pay on Delivery" pays a one-time fee (COD_LISTING_FEE_PERCENT, 10% by default) of the
-    item's value (price x quantity), when they list it. The fee is paid online and confirmed by staff.
-  * Until it is confirmed the item still sells, prepaid only. Raising the price or quantity later creates a
-    top-up fee for the extra value, and Pay on Delivery pauses until that is paid too.
-  * A buyer's cash-on-delivery order waits as "Pay on delivery". The seller delivers, collects the cash and marks it
-    delivered; staff confirm, and only then does it count as a sale. Staff can also mark it "not delivered", which
-    returns the stock. Buyers with repeated failed deliveries lose Pay on Delivery.
-"""
 from decimal import ROUND_HALF_UP, Decimal
+from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Sum, Count, Q, F
+from django.db.models.functions import TruncDate
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import audit
 from .forms import FeePaymentForm
 from .gateways import GatewayError
-from .models import Listing, ListingFee, Order, Payment
+from .models import Listing, ListingFee, Order, Payment, PageView
 from .payments import start_gateway
 from .throttle import limited, too_many
 
@@ -97,18 +90,84 @@ def listing_fee_pay(request, pk):
 
 @login_required
 def seller_sales(request):
-    """Orders for this seller's items, with delivery details once the buyer has paid or chosen Pay on Delivery."""
-    payments = (Payment.objects.filter(orders__seller=request.user, purpose=Payment.Purpose.ORDER)
-                .exclude(status__in=[Payment.Status.FAILED, Payment.Status.CANCELLED, Payment.Status.REJECTED])
-                .distinct().select_related("user").prefetch_related("orders__listing").order_by("-created_at"))
-    rows = []
-    for p in payments:
-        mine = [o for o in p.orders.all() if o.seller_id == request.user.id]    # never show other sellers' items
-        rows.append({
-            "payment": p, "orders": mine, "total": sum((o.total for o in mine), Decimal("0")),
-            "show_details": p.status in (Payment.Status.COD_PENDING, Payment.Status.PAID, Payment.Status.CONFIRMED),
-        })
-    return render(request, "market/seller_sales.html", {"rows": rows})
+    """Analytics dashboard for the seller's sales and COD deliveries."""
+    seller = request.user
+
+    # Base querysets
+    completed_orders = Order.objects.filter(seller=seller, status=Order.Status.COMPLETED)
+    recent_orders = list(
+        Order.objects.filter(seller=seller)
+        .select_related("buyer", "listing__category", "payment")
+        .order_by("-created_at")[:10]
+    )
+
+    # 1. KPIs
+    total_revenue = completed_orders.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+    completed_count = completed_orders.count()
+    avg_order_value = (total_revenue / completed_count) if completed_count > 0 else Decimal("0.00")
+
+    # Conversion Rate (Orders / Total Views on seller's listings)
+    total_views = PageView.objects.filter(listing__seller=seller).count()
+    conversion_rate = (completed_count / total_views * 100) if total_views > 0 else 0.0
+
+    # 2. Charts Data (Last 30 Days)
+    thirty_days_ago = timezone.now() - timedelta(days=30)
+    daily_sales = (
+        completed_orders.filter(completed_at__gte=thirty_days_ago)
+        .annotate(date=TruncDate('completed_at'))
+        .values('date')
+        .annotate(revenue=Sum('amount'), orders=Count('id'))
+        .order_by('date')
+    )
+
+    chart_labels = []
+    chart_revenue_data = []
+    chart_orders_data = []
+
+    for entry in daily_sales:
+        chart_labels.append(entry['date'].strftime('%b %d'))
+        chart_revenue_data.append(float(entry['revenue']))
+        chart_orders_data.append(entry['orders'])
+
+    # 3. Sales by Category
+    category_sales = (
+        completed_orders.values('listing__category__name')
+        .annotate(revenue=Sum('amount'))
+        .order_by('-revenue')
+    )
+
+    cat_labels = []
+    cat_data = []
+    cat_colors = ['#F57C00', '#216E39', '#FBC02D', '#3E2415', '#8E7566']
+
+    for idx, entry in enumerate(category_sales):
+        if entry['listing__category__name']:
+            cat_labels.append(entry['listing__category__name'])
+            cat_data.append(float(entry['revenue']))
+
+    # 4. Top Performing Listings
+    top_listings = (
+        completed_orders.values('listing__title', 'listing__category__name')
+        .annotate(sold=Count('id'), revenue=Sum('amount'))
+        .order_by('-revenue')[:4]
+    )
+
+    context = {
+        "total_revenue": total_revenue,
+        "completed_count": completed_count,
+        "avg_order_value": avg_order_value,
+        "conversion_rate": round(conversion_rate, 1),
+        "chart_labels": chart_labels,
+        "chart_revenue_data": chart_revenue_data,
+        "chart_orders_data": chart_orders_data,
+        "cat_labels": cat_labels,
+        "cat_data": cat_data,
+        "cat_colors": cat_colors[:len(cat_labels)],
+        "top_listings": top_listings,
+        "recent_orders": recent_orders,
+        "has_sales": completed_count > 0 or bool(recent_orders)
+    }
+    return render(request, "market/seller_sales.html", context)
 
 
 def _cod_payment_for_seller(request, reference):
