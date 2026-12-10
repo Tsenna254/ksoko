@@ -482,3 +482,417 @@ footer .kente{margin-bottom:0}
 .banner .br{-webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
 @media(max-width:600px){.cartsteps li+li::before{width:10px;margin:0 6px}.cartsteps{gap:0}}
 .slist li strong{white-space:nowrap}
+
+
+/* ================= Edit Listing Page Redesign ================= */
+.edit-page-wrapper {
+    display: flex;
+    gap: 30px;
+    max-width: 1100px;
+    margin: 40px auto;
+    padding: 0 20px;
+    align-items: flex-start;
+    position: relative;
+}
+
+/* Left Main Column */
+.edit-main {
+    flex: 1;
+    min-width: 0;
+    padding-bottom: 80px; /* Space for sticky footer */
+}
+
+.edit-header {
+    margin-bottom: 24px;
+}
+
+.edit-breadcrumbs {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 8px;
+}
+.edit-breadcrumbs a {
+    color: var(--muted);
+    text-decoration: none;
+}
+.edit-breadcrumbs a:hover {
+    text-decoration: underline;
+}
+
+.edit-title {
+    font-size: 32px;
+    font-weight: 800;
+    margin-bottom: 20px;
+}
+
+.edit-steps {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+.edit-steps .step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--card);
+    padding: 6px 14px;
+    border-radius: 99px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    border: 1px solid var(--line);
+}
+.edit-steps .step b {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--line);
+    color: var(--ink);
+    font-size: 11px;
+}
+.edit-steps .step.active {
+    background: #E6F4EA; /* Light green */
+    color: #1B6E20;
+    border-color: #1B6E20;
+}
+.edit-steps .step.active b {
+    background: #1B6E20;
+    color: #fff;
+}
+
+/* Cards */
+.ecard {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+}
+.ecard h2 {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+/* Form Fields */
+.edit-form .fld {
+    margin-bottom: 20px;
+}
+.edit-form label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 8px;
+    display: block;
+}
+.edit-form input[type="text"],
+.edit-form input[type="number"],
+.edit-form select,
+.edit-form textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    font-size: 15px;
+    color: var(--ink);
+    transition: border-color 0.2s;
+}
+.edit-form input:focus,
+.edit-form select:focus,
+.edit-form textarea:focus {
+    outline: none;
+    border-color: var(--orange);
+}
+.edit-form .row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+.edit-form .param-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+.edit-form .param-grid .fld {
+    margin-bottom: 0;
+}
+.edit-form .help.right {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--muted);
+}
+.edit-form .pre {
+    position: relative;
+}
+.edit-form .pre span {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+}
+.edit-form .pre input {
+    padding-left: 48px;
+}
+
+/* Photo Grid (Screenshot Style) */
+.photo-grid {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.photo-slot {
+    width: 90px;
+    height: 90px;
+    border: 2px dashed var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+}
+.photo-slot:first-child {
+    border-color: var(--orange);
+    background: #FFF3E0;
+}
+.photo-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--orange);
+    font-size: 24px;
+    font-weight: 300;
+    cursor: pointer;
+}
+.photo-slot input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.new-photos {
+    display: flex;
+    gap: 12px;
+    margin-top: 12px;
+}
+.new-photos .ph {
+    width: 90px;
+    height: 90px;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    border: 1px solid var(--line);
+}
+.new-photos .ph img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.new-photos .ph .x {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    background: rgba(0,0,0,0.6);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+/* Right Sidebar */
+.edit-sidebar {
+    width: 340px;
+    flex: none;
+    position: sticky;
+    top: 100px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* Live Preview Card */
+.preview-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+}
+.preview-image {
+    height: 200px;
+    background: #F6E5CE;
+    display: grid;
+    place-items: center;
+    position: relative;
+}
+.preview-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.badge-refurb {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: #1B6E20;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 99px;
+    text-transform: capitalize;
+}
+.preview-body {
+    padding: 16px;
+}
+.pv-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+}
+.pv-price {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--orange);
+    margin-bottom: 4px;
+}
+.pv-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.4;
+    margin-bottom: 12px;
+}
+.pv-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+.tag-pill {
+    background: #F3E3D2;
+    color: var(--ink);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 99px;
+}
+.pv-warranty {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+}
+.pv-warranty svg {
+    color: var(--muted);
+}
+
+/* Tips Card */
+.tips-card {
+    background: #F6E5CE;
+    border-radius: 16px;
+    padding: 20px;
+}
+.tips-card h3 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    color: var(--ink);
+}
+.tips-card ul {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* Sticky Footer */
+.edit-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 50;
+    box-shadow: 0 -4px 12px rgba(0,0,0,0.03);
+}
+.footer-left .unsaved-text {
+    font-size: 13px;
+    color: var(--muted);
+}
+.footer-right {
+    display: flex;
+    gap: 12px;
+}
+.btn-cancel {
+    padding: 10px 20px;
+    border: 1px solid var(--line);
+    border-radius: 99px;
+    background: #fff;
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+    font-size: 14px;
+}
+.btn-cancel:hover {
+    background: var(--bg);
+}
+.btn-save {
+    padding: 10px 24px;
+    border: none;
+    border-radius: 99px;
+    background: var(--orange);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 14px;
+    transition: opacity 0.2s;
+}
+.btn-save:hover {
+    opacity: 0.9;
+}
+
+@media (max-width: 900px) {
+    .edit-page-wrapper {
+        flex-direction: column;
+        margin-top: 20px;
+    }
+    .edit-sidebar {
+        width: 100%;
+        position: static;
+        order: -1;
+    }
+    .edit-form .row2, .edit-form .param-grid {
+        grid-template-columns: 1fr;
+    }
+}

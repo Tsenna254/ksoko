@@ -1,115 +1,247 @@
 {% extends "base.html" %}{% load humanize %}
 {% block title %}{% if listing %}Edit listing{% else %}Sell an item{% endif %}{% endblock %}
 {% block content %}
-<div class="sellpage">
-<div>
-<h1 class="stitle">{% if listing %}Edit your listing{% else %}Sell an item{% endif %}</h1>
-<p class="lead">{% if listing %}Update the details or photos. Changes show straight away.{% else %}Add photos and a few details. Your listing goes live as soon as you submit it.{% endif %}</p>
+<div class="edit-page-wrapper">
 
-<form id="sell-form" method="post" enctype="multipart/form-data" novalidate>
-{% csrf_token %}
-{% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors }}</div>{% endif %}
+  <!-- Left Column: Form -->
+  <div class="edit-main">
 
-<section class="scard">
-  <h2>Photos</h2><p class="sub">Add up to {{ max_images }} photos. The first one is the cover. JPG, PNG or WebP, {{ max_mb }} MB each.</p>
-  {% if listing %}<div class="photos" id="current">
-    {% for img in listing.images.all %}<label class="ph cur"><img src="{{ img.image.url }}" alt="Current photo {{ forloop.counter }}"><span class="mk"><input type="checkbox" name="delete_images" value="{{ img.pk }}"> Remove</span></label>{% endfor %}
-  </div>{% endif %}
-  <div class="drop" id="drop">
-    <strong>Drag photos here</strong><p>or choose them from your device</p>
-    <label class="pick" for="id_images">Choose photos</label>
-    {{ form.images }}
-  </div>
-  <div class="photos" id="photos"></div>
-  <div class="err" id="e-photos" role="alert">{{ form.images.errors }}{{ form.delete_images.errors }}</div>
-</section>
+    <!-- Header & Breadcrumbs -->
+    <div class="edit-header">
+      <div class="edit-breadcrumbs">
+        <a href="{% url 'my_listings' %}">My listings</a> /
+        <span>{% if listing %}{{ listing.title }}{% else %}New item{% endif %}</span>
+      </div>
+      <h1 class="edit-title">{% if listing %}Edit listing{% else %}Sell an item{% endif %}</h1>
 
-<section class="scard">
-  <h2>Details</h2><p class="sub">A clear title and honest condition help your item sell faster.</p>
-  <div class="fld"><label for="id_title">Title</label>{{ form.title }}
-    <div class="help"><div class="err" id="e-title" role="alert">{{ form.title.errors }}</div><span id="tc">0/120</span></div></div>
-  <div class="row2">
-    <div class="fld"><label for="id_category">Category</label>{{ form.category }}<div class="err" id="e-category" role="alert">{{ form.category.errors }}</div></div>
-    <div class="fld"><label for="id_condition">Condition</label>{{ form.condition }}<div class="err" id="e-condition" role="alert">{{ form.condition.errors }}</div></div>
-  </div>
-  <div id="paramrows">
-    {% for p, field in form.param_rows %}
-    <div class="fld paramrow" data-param="{{ p.pk }}" hidden>
-      {% if p.kind == "yesno" %}<label class="chk">{{ field }} {{ p.name }}</label>
-      {% else %}<label for="{{ field.id_for_label }}">{{ p.name }}{% if p.unit %} ({{ p.unit }}){% endif %}{% if p.required %} *{% endif %}</label>{{ field }}{% endif %}
-      {{ field.errors }}
-    </div>{% endfor %}
-  </div>
-  {{ form.param_map|json_script:"param-map" }}
-  {{ form.option_map|json_script:"option-map" }}
-  {{ form.option_text|json_script:"option-text" }}
-
-  {% if is_super_vendor %}
-  <div class="fld superbrand">
-    <label for="id_new_brand">Add a new brand (super vendor)</label>
-    {{ form.new_brand }}
-    <div class="err" role="alert">{{ form.new_brand.errors }}</div>
-    <label for="id_new_model" style="margin-top:10px;">Add a new model (optional)</label>
-    {{ form.new_model }}
-    <div class="err" role="alert">{{ form.new_model.errors }}</div>
-    <p class="help">Type a brand or model that isn’t in the list. It will be added and used for this listing.</p>
-  </div>
-  {% endif %}
-
-  <div class="fld"><label for="id_description">Description</label>{{ form.description }}
-    <div class="help"><div class="err" id="e-description" role="alert">{{ form.description.errors }}</div><span id="dc">0/4000</span></div></div>
-</section>
-
-<section class="scard">
-  <h2>Format and price</h2><p class="sub">{% if listing %}The format can’t be changed after listing.{% else %}Sell at a fixed price or let buyers bid.{% endif %}</p>
-  <div class="fld"><span class="lbl" id="fl">Format</span>
-    <div class="seg" role="radiogroup" aria-labelledby="fl">
-      {% for value, label in form.listing_type.field.choices %}
-      <div><input type="radio" name="listing_type" id="t-{{ value }}" value="{{ value }}" {% if form.listing_type.value == value %}checked{% endif %} {% if form.listing_type.field.disabled %}disabled{% endif %}>
-        <label for="t-{{ value }}">{{ label }}<small>{% if value == "buy" %}You set the price{% else %}Buyers bid up the price{% endif %}</small></label></div>
-      {% endfor %}
+      <!-- Step Indicator -->
+      <div class="edit-steps">
+        <span class="step active"><b>1</b> Basics</span>
+        <span class="step active"><b>2</b> Details</span>
+        <span class="step"><b>3</b> Photos</span>
+        <span class="step"><b>4</b> Pricing</span>
+      </div>
     </div>
-    <div class="err" role="alert">{{ form.listing_type.errors }}</div>
+
+    <form id="sell-form" method="post" enctype="multipart/form-data" novalidate class="edit-form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors }}</div>{% endif %}
+
+      <!-- 1. BASICS CARD -->
+      <section class="ecard">
+        <h2>Basics</h2>
+
+        <div class="fld">
+          <label for="id_title">Title</label>
+          {{ form.title }}
+          <div class="help right"><div class="err" id="e-title" role="alert">{{ form.title.errors }}</div><span id="tc">0/120</span></div>
+        </div>
+
+        <div class="row2">
+          <div class="fld">
+            <label for="id_category">Category</label>
+            {{ form.category }}
+            <div class="err" id="e-category" role="alert">{{ form.category.errors }}</div>
+          </div>
+          <div class="fld">
+            <label for="id_condition">Condition</label>
+            {{ form.condition }}
+            <div class="err" id="e-condition" role="alert">{{ form.condition.errors }}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. DETAILS CARD -->
+      <section class="ecard">
+        <h2>Details</h2>
+
+        <div class="param-grid" id="paramrows">
+          {% for p, field in form.param_rows %}
+          <div class="fld paramrow" data-param="{{ p.pk }}" hidden>
+            {% if p.kind == "yesno" %}
+              <label class="chk">{{ field }} {{ p.name }}</label>
+            {% else %}
+              <label for="{{ field.id_for_label }}">
+                {{ p.name }}{% if p.unit %} ({{ p.unit }}){% endif %}{% if p.required %} *{% endif %}
+              </label>
+              {{ field }}
+            {% endif %}
+            <div class="err">{{ field.errors }}</div>
+          </div>
+          {% endfor %}
+        </div>
+
+        {{ form.param_map|json_script:"param-map" }}
+        {{ form.option_map|json_script:"option-map" }}
+        {{ form.option_text|json_script:"option-text" }}
+
+        <!-- Super Vendor Fields -->
+        {% if is_super_vendor %}
+        <div class="superbrand" style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line);">
+          <div class="fld">
+            <label for="id_new_brand">Add a new brand (super vendor)</label>
+            {{ form.new_brand }}
+            <div class="err" role="alert">{{ form.new_brand.errors }}</div>
+          </div>
+          <div class="fld" style="margin-bottom: 0;">
+            <label for="id_new_model">Add a new model (optional)</label>
+            {{ form.new_model }}
+            <div class="err" role="alert">{{ form.new_model.errors }}</div>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Description Field -->
+        <div class="fld" style="margin-top: 20px;">
+          <label for="id_description">Description</label>
+          {{ form.description }}
+          <div class="help right"><div class="err" id="e-description" role="alert">{{ form.description.errors }}</div><span id="dc">0/4000</span></div>
+        </div>
+      </section>
+
+      <!-- 3. PHOTOS CARD -->
+      <section class="ecard">
+        <h2>Photos</h2>
+
+        {% if listing %}
+        <div class="photos current-photos" id="current">
+          {% for img in listing.images.all %}
+          <label class="ph cur">
+            <img src="{{ img.image.url }}" alt="Current photo {{ forloop.counter }}">
+            <span class="mk"><input type="checkbox" name="delete_images" value="{{ img.pk }}"> Remove</span>
+          </label>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="photo-grid">
+          <div class="photo-slot" id="drop">
+            <label for="id_images" class="photo-inner">
+              <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            </label>
+            {{ form.images }}
+          </div>
+          <div class="photo-slot">
+             <div class="photo-inner">+</div>
+          </div>
+          <div class="photo-slot">
+             <div class="photo-inner">+</div>
+          </div>
+        </div>
+        <p class="help mt-2">First photo is the cover.</p>
+        <div class="err" id="e-photos" role="alert">{{ form.images.errors }}{{ form.delete_images.errors }}</div>
+        <div class="photos new-photos" id="photos"></div>
+      </section>
+
+      <!-- 4. PRICING & DELIVERY CARD -->
+      <section class="ecard">
+        <h2>Pricing & Delivery</h2>
+
+        <div class="fld">
+          <label class="lbl" id="fl">Format</label>
+          <div class="seg" role="radiogroup" aria-labelledby="fl">
+            {% for value, label in form.listing_type.field.choices %}
+            <div>
+              <input type="radio" name="listing_type" id="t-{{ value }}" value="{{ value }}" {% if form.listing_type.value == value %}checked{% endif %} {% if form.listing_type.field.disabled %}disabled{% endif %}>
+              <label for="t-{{ value }}">{{ label }}<small>{% if value == "buy" %}You set the price{% else %}Buyers bid up the price{% endif %}</small></label>
+            </div>
+            {% endfor %}
+          </div>
+          <div class="err" role="alert">{{ form.listing_type.errors }}</div>
+        </div>
+
+        <div class="row2">
+          <div class="fld">
+            <label for="id_price" id="pl">Price</label>
+            <div class="pre"><span>KES</span>{{ form.price }}</div>
+            <div class="err" id="e-price" role="alert">{{ form.price.errors }}</div>
+          </div>
+          <div class="fld" id="origw">
+            <label for="id_original_price">Original price (optional)</label>
+            <div class="pre"><span>KES</span>{{ form.original_price }}</div>
+            <div class="err" id="e-original_price" role="alert">{{ form.original_price.errors }}</div>
+          </div>
+          <div class="fld" id="qtyw">
+            <label for="id_quantity">Quantity available</label>{{ form.quantity }}
+            <div class="err" id="e-quantity" role="alert">{{ form.quantity.errors }}</div>
+          </div>
+          {% if not listing %}
+          <div class="fld" id="durw" hidden>
+            <label for="id_duration">Auction length</label>{{ form.duration }}
+            <div class="err" role="alert">{{ form.duration.errors }}</div>
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Pay on Delivery Checkbox -->
+        <div class="fld mt-2" id="codw">
+          <label class="chk" style="display: flex; align-items: center; gap: 8px; font-weight: 600;">
+            {{ form.allow_cod }} Offer Pay on Delivery
+          </label>
+          <small style="display: block; margin-top: 4px; color: var(--muted);">{{ form.allow_cod.help_text }}</small>
+          <div class="codfee" id="codfee" hidden></div>
+          {{ form.allow_cod.errors }}
+        </div>
+
+        <!-- Delivery Options -->
+        <div class="fld" style="margin-top: 20px; padding-top: 20px; border-top: 1px dashed var(--line);">
+          <label class="chk" style="display: flex; align-items: center; gap: 8px; font-weight: 600;">
+            {{ form.free_delivery }} Offer free delivery
+          </label>
+        </div>
+        <div class="fld" id="feew" style="margin-bottom: 0;">
+          <label for="id_delivery_fee">Delivery fee</label>
+          <div class="pre"><span>KES</span>{{ form.delivery_fee }}</div>
+          <div class="err" id="e-delivery_fee" role="alert">{{ form.delivery_fee.errors }}</div>
+        </div>
+      </section>
+
+      <div style="height: 80px;"></div> <!-- Spacer for sticky footer -->
+    </form>
   </div>
-  <div class="row2">
-    <div class="fld"><label for="id_price" id="pl">Price</label><div class="pre"><span>KES</span>{{ form.price }}</div><div class="err" id="e-price" role="alert">{{ form.price.errors }}</div></div>
-    <div class="fld" id="origw"><label for="id_original_price">Original price (optional)</label><div class="pre"><span>KES</span>{{ form.original_price }}</div><div class="err" id="e-original_price" role="alert">{{ form.original_price.errors }}</div></div>
-    <div class="fld" id="qtyw"><label for="id_quantity">Quantity available</label>{{ form.quantity }}<div class="err" id="e-quantity" role="alert">{{ form.quantity.errors }}</div></div>
-    <div class="fld" id="codw"><label class="chk">{{ form.allow_cod }} Offer Pay on Delivery</label><small>{{ form.allow_cod.help_text }}</small><div class="codfee" id="codfee" hidden></div>{{ form.allow_cod.errors }}</div>
-    {% if not listing %}<div class="fld" id="durw" hidden><label for="id_duration">Auction length</label>{{ form.duration }}<div class="err" role="alert">{{ form.duration.errors }}</div></div>
-    {% elif listing.is_auction %}<div class="fld"><span class="lbl">Auction ends</span><p class="static">{{ listing.ends_at|date:"j M Y, H:i" }}</p></div>{% endif %}
-  </div>
-  {% if listing and form.price.field.disabled %}<p class="help">The price is locked because this listing has bids or is in a running campaign.</p>{% endif %}
-</section>
 
-<section class="scard">
-  <h2>Delivery</h2><p class="sub">Buyers see this before they pay.</p>
-  <div class="fld"><label class="chk">{{ form.free_delivery }} Offer free delivery</label></div>
-  <div class="fld" id="feew"><label for="id_delivery_fee">Delivery fee</label><div class="pre"><span>KES</span>{{ form.delivery_fee }}</div><div class="err" id="e-delivery_fee" role="alert">{{ form.delivery_fee.errors }}</div></div>
-</section>
+  <!-- Right Column: Preview & Tips -->
+  <aside class="edit-sidebar">
+    <div class="preview-card">
+      <div class="preview-image" id="pimg">
+        <svg viewBox="0 0 24 24" width="64" height="64" stroke="#ccc" stroke-width="1" fill="none"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      </div>
+      <div class="preview-body">
+        <div class="pv-label">LIVE PREVIEW</div>
+        <div class="pv-price" id="pp">KES 0</div>
+        <div class="pv-title" id="pt">Your title</div>
+        <div class="pv-tags" id="pv-tags">
+          <!-- Tags will be populated via JS -->
+        </div>
+        <div class="pv-warranty" id="pv-warranty">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span id="pd">Delivery fee to be set</span>
+        </div>
+      </div>
+    </div>
 
-<div class="actions">
-  <button class="solid" type="submit">{% if listing %}Save changes{% else %}List item{% endif %}</button>
-  <a class="ghost" href="{% if listing %}{{ listing.get_absolute_url }}{% else %}{% url 'home' %}{% endif %}">Cancel</a>
-</div>
-</form>
-</div>
+    <div class="tips-card">
+      <h3>Tips for a quick sale</h3>
+      <ul>
+        <li>Shoot in daylight against a plain background.</li>
+        <li>Show every side and any scratches.</li>
+        <li>Put brand and model in the title.</li>
+        <li>Start auctions low to attract more bids.</li>
+      </ul>
+    </div>
+  </aside>
 
-<aside class="saside" aria-label="Listing preview and tips">
-  <div class="pv"><div class="lab">Preview</div>
-    <div class="pimg" id="pimg">Your cover photo will appear here</div>
-    <div class="pvtxt">
-      <h3 id="pt">Your title</h3>
-      <span class="pm" id="pc"></span>
-      <span class="pp" id="pp">KES 0</span>
-      <span class="off" id="po" hidden></span>
-      <span class="pm" id="pk"></span>
-      <span class="pm" id="pd"></span>
+  <!-- Sticky Footer -->
+  <div class="edit-footer">
+    <div class="footer-left">
+      <span class="unsaved-text">Unsaved changes</span>
+    </div>
+    <div class="footer-right">
+      <a href="{% if listing %}{{ listing.get_absolute_url }}{% else %}{% url 'home' %}{% endif %}" class="btn-cancel">Cancel</a>
+      <button type="submit" form="sell-form" class="btn-save">Save changes</button>
     </div>
   </div>
-  <div class="tips"><h3>Tips for a quick sale</h3>
-    <ul><li>Shoot in daylight against a plain background.</li><li>Show every side, plus any scratches or marks.</li><li>Put the brand and model in the title.</li><li>Start auctions low to attract more bids.</li></ul></div>
-</aside>
+
 </div>
 {% endblock %}
 
@@ -138,7 +270,7 @@
   function draw(){
     $("photos").innerHTML=photos.map(function(p,i){
       var first=i===0&&keptCount()===0;
-      return '<div class="ph'+(first?' cover':'')+'"><img src="'+p.url+'" alt="New photo '+(i+1)+'">'+(first?'<b>Cover</b>':(keptCount()===0?'<button type="button" class="mk" data-mk="'+i+'">Make cover</button>':''))+'<button type="button" class="x" data-rm="'+i+'" aria-label="Remove new photo '+(i+1)+'">×</button></div>'}).join("");
+      return '<div class="ph'+(first?' cover':'')+'"><img src="'+p.url+'" alt="New photo"><button type="button" class="x" data-rm="'+i+'">×</button></div>'}).join("");
   }
   input.addEventListener("change",function(){addFiles(Array.prototype.slice.call(input.files))});
   var dz=$("drop");
@@ -146,10 +278,8 @@
   ["dragleave","drop"].forEach(function(n){dz.addEventListener(n,function(e){e.preventDefault();dz.classList.remove("over")})});
   dz.addEventListener("drop",function(e){addFiles(e.dataTransfer.files)});
   $("photos").addEventListener("click",function(e){
-    var r=e.target.closest("[data-rm]"),m=e.target.closest("[data-mk]");
-    if(r){var p=photos.splice(+r.dataset.rm,1)[0];URL.revokeObjectURL(p.url)}
-    if(m){photos.unshift(photos.splice(+m.dataset.mk,1)[0])}
-    if(r||m){setErr("photos","");draw();sync();preview()}
+    var r=e.target.closest("[data-rm]");
+    if(r){var p=photos.splice(+r.dataset.rm,1)[0];URL.revokeObjectURL(p.url);draw();sync();preview()}
   });
   document.querySelectorAll("input[name=delete_images]").forEach(function(c){c.addEventListener("change",function(){draw();preview()})});
 
@@ -157,25 +287,45 @@
     var price=+$("id_price").value||0,orig=$("id_original_price")?+$("id_original_price").value||0:0,auc=isAuc();
     var keep=document.querySelector("#current .ph:not(:has(input:checked)) img");
     var src=photos.length?photos[0].url:(keep?keep.src:"");
-    $("pimg").innerHTML=src?'<img src="'+src+'" alt="Cover photo preview">':"Your cover photo will appear here";
-    $("pt").textContent=$("id_title").value.trim()||"Your title";
-    var c=$("id_condition");
-    if(c) $("pc").textContent=c.options[c.selectedIndex].text;
-    var off=!auc&&orig>price&&price>0?Math.round((1-price/orig)*100):0;
-    $("pp").innerHTML=kes(price)+(off?"<s>"+kes(orig)+"</s>":"");
-    $("po").hidden=!off;$("po").textContent=off+"% off";
-    var d=$("id_duration");
-    $("pk").textContent=auc?"Auction"+(d?", ends in "+d.options[d.selectedIndex].text:""):"Buy it now";
+
+    // Update Preview Image
+    $("pimg").innerHTML = src ? '<img src="'+src+'" alt="Cover photo">' : '<svg viewBox="0 0 24 24" width="64" height="64" stroke="#ccc" stroke-width="1" fill="none"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
+
+    // Add condition badge
+    var cond = $("id_condition");
+    if(cond && cond.selectedIndex > 0) {
+        var badge = document.createElement("span");
+        badge.className = "badge-refurb";
+        badge.textContent = cond.options[cond.selectedIndex].text;
+        $("pimg").appendChild(badge);
+    }
+
+    $("pt").textContent = $("id_title").value.trim() || "Your title";
+    $("pp").textContent = kes(price);
+
+    // Update Tags
+    var tagsHtml = "";
+    document.querySelectorAll(".paramrow:not([hidden]) input, .paramrow:not([hidden]) select").forEach(function(el){
+        if(el.value && el.name.startsWith("param_")) {
+            var val = el.options ? el.options[el.selectedIndex].text : el.value;
+            if(val && val !== "Choose...") tagsHtml += '<span class="tag-pill">'+val+'</span>';
+        }
+    });
+    $("pv-tags").innerHTML = tagsHtml;
+
     var fd=$("id_free_delivery");
-    $("pd").textContent=(fd && fd.checked)?"Free delivery":($("id_delivery_fee").value>0?"Delivery "+kes(+$("id_delivery_fee").value):"Delivery fee to be set");
-    $("tc").textContent=$("id_title").value.length+"/120";
-    $("dc").textContent=$("id_description").value.length+"/4000";
+    $("pd").textContent = (fd && fd.checked) ? "Free delivery" : ($("id_delivery_fee").value > 0 ? "Delivery " + kes(+$("id_delivery_fee").value) : "Delivery fee to be set");
+
+    $("tc").textContent = $("id_title").value.length + "/120";
+    $("dc").textContent = $("id_description").value.length + "/4000";
+
     var qty=+$("id_quantity").value||1,cod=$("id_allow_cod")&&$("id_allow_cod").checked&&!auc,cf=$("codfee");
     if(cf) {
       cf.hidden=!cod;
       if(cod) cf.textContent="One-time fee: KES "+Math.round(price*qty*PCT/100).toLocaleString("en-US")+" ("+PCT+"% of KES "+(price*qty).toLocaleString("en-US")+"). You'll pay it right after listing.";
     }
   }
+
   function syncType(){
     var a=isAuc();
     $("origw").hidden=a;$("qtyw").hidden=a;$("codw").hidden=a;if($("durw"))$("durw").hidden=!a;
@@ -193,26 +343,7 @@
   document.querySelectorAll("input[name=listing_type]").forEach(function(r){r.addEventListener("change",syncType)});
   ["id_title","id_category","id_condition","id_description","id_price","id_original_price","id_delivery_fee","id_duration","id_quantity","id_allow_cod"].forEach(function(i){var el=$(i);if(el)el.addEventListener("input",preview)});
 
-  function target(n){
-    if(n==="photos")return $("drop");
-    if(n==="category"&&$("id_main_category")){var s=$("id_sub_category");return(s&&!s.hidden&&$("id_main_category").value)?s:$("id_main_category")}
-    return $("id_"+n);
-  }
-  $("sell-form").addEventListener("submit",function(e){
-    var ok=true,first=null;
-    function bad(n,msg){setErr(n,msg);if(msg){ok=false;if(!first)first=n}}
-    bad("photos",(photos.length+keptCount())?"":"Add at least one photo.");
-    bad("title",$("id_title").value.trim().length>=5?"":"Enter a title of at least 5 characters.");
-    bad("category",$("id_category").value?"":($("id_sub_category")&&!$("id_sub_category").hidden?"Choose a sub category.":"Choose a category."));
-    bad("description",$("id_description").value.trim().length>=20?"":"Describe your item in at least 20 characters.");
-    var price=+$("id_price").value,orig=+$("id_original_price").value;
-    bad("price",price>0?"":(isAuc()?"Enter a starting bid.":"Enter a price."));
-    bad("original_price",(!isAuc()&&orig&&orig<=price)?"The original price must be higher than your price.":"");
-    bad("delivery_fee",(!$("id_free_delivery").checked&&!(+$("id_delivery_fee").value>0))?"Enter a delivery fee, or choose free delivery.":"");
-    if(!ok){e.preventDefault();var el=target(first);el.scrollIntoView({block:"center"});if(first!=="photos")el.focus()}
-  });
-
-  // Show only the product details (brand, size...) that fit the chosen category.
+  // PARAM MAP & FILTERING LOGIC
   var pmap=JSON.parse(document.getElementById("param-map").textContent);
   var omap=JSON.parse(document.getElementById("option-map").textContent);
   var otext=JSON.parse(document.getElementById("option-text").textContent);
@@ -227,17 +358,12 @@
       var isVisible = validParams.indexOf(pid) >= 0;
       r.hidden = !isVisible;
 
-      // Rebuild the Brand select options based on the category
       if (isVisible) {
         var select = r.querySelector("select");
         if (select) {
           var currentVal = select.value;
           var validOpts = (omap[pid] && omap[pid][catId]) || [];
-
-          // If the currently selected option is no longer valid, clear it
-          if (currentVal && validOpts.indexOf(currentVal) < 0) {
-              currentVal = "";
-          }
+          if (currentVal && validOpts.indexOf(currentVal) < 0) currentVal = "";
 
           select.innerHTML = '<option value="">Choose...</option>';
           validOpts.forEach(function(oid) {
@@ -250,12 +376,12 @@
         }
       }
     });
+    preview();
   }
   catSel.addEventListener("change",syncParams);
-  syncParams();
-  syncType();
+  syncParams();syncType();
 
-  // Two-step category picker
+  // Category picker logic (two dropdowns)
   fetch("{% url 'category_tree' %}",{credentials:"same-origin",headers:{"Accept":"application/json"}})
     .then(function(r){if(!r.ok)throw new Error("bad response");return r.json()})
     .then(buildPicker)
@@ -265,21 +391,22 @@
     var byId={},parentOf={};
     tree.forEach(function(m){byId[m.id]=m;m.children.forEach(function(c){byId[c.id]=c;parentOf[c.id]=m.id})});
     var wrap=document.createElement("div"),main=document.createElement("select"),sub=document.createElement("select");
+    wrap.className="cat-picker-row";
     main.className=sub.className=catSel.className;
     main.id="id_main_category";sub.id="id_sub_category";
-    main.setAttribute("aria-label","Category");sub.setAttribute("aria-label","Sub category");
-    sub.style.marginTop="8px";
+    main.style.marginBottom = "8px";
+
     function opt(v,t){var o=document.createElement("option");o.value=v;o.textContent=t;return o}
     function showSub(on){sub.hidden=!on;sub.style.display=on?"":"none"}
     function fire(){["input","change"].forEach(function(n){catSel.dispatchEvent(new Event(n,{bubbles:true}))})}
-    main.appendChild(opt("","Choose a category…"));
+    main.appendChild(opt("","Select Category…"));
     tree.forEach(function(c){main.appendChild(opt(c.id,c.name))});
     showSub(false);
 
     function syncSub(announce){
       var c=byId[main.value];
       if(c&&c.children.length){
-        sub.innerHTML="";sub.appendChild(opt("","Choose a sub category…"));
+        sub.innerHTML="";sub.appendChild(opt("","Select Subcategory…"));
         c.children.forEach(function(x){sub.appendChild(opt(x.id,x.name))});
         showSub(true);catSel.value="";
       }else{
@@ -299,5 +426,21 @@
     wrap.appendChild(main);wrap.appendChild(sub);
     catSel.parentNode.insertBefore(wrap,catSel);
   }
+
+  // Handle validation
+  $("sell-form").addEventListener("submit",function(e){
+    var ok=true,first=null;
+    function bad(n,msg){setErr(n,msg);if(msg){ok=false;if(!first)first=n}}
+    bad("photos",(photos.length+keptCount())?"":"Add at least one photo.");
+    bad("title",$("id_title").value.trim().length>=5?"":"Enter a title of at least 5 characters.");
+    bad("category",$("id_category").value?"":"Choose a category.");
+    var price=+$("id_price").value;
+    bad("price",price>0?"":(isAuc()?"Enter a starting bid.":"Enter a price."));
+
+    if(!ok){
+      e.preventDefault();
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+  });
 })();
 </script>{% endblock %}
