@@ -64,7 +64,7 @@ class ListingForm(forms.ModelForm):
         }
 
     def __init__(self, *args, **kwargs):
-        self.user = kwargs.pop("user", None)   # ---- SUPER VENDOR ----
+        self.user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
         f = self.fields
         f["category"].queryset = Category.objects.tree()
@@ -91,7 +91,6 @@ class ListingForm(forms.ModelForm):
         else:
             del f["delete_images"]
 
-        # ---- SUPER VENDOR: extra fields for privileged vendors ----
         self.can_add_brand = AccountSecurity.user_is_super_vendor(self.user)
         self.brand_param = FilterParameter.objects.filter(name__iexact="Brand").first()
         self.model_param = FilterParameter.objects.filter(name__iexact="Model").first()
@@ -104,13 +103,11 @@ class ListingForm(forms.ModelForm):
                 required=False, max_length=60, label="Add a new model (optional)",
                 help_text="Optional. Type a model name to add it under the chosen brand.",
             )
-        # ---- END SUPER VENDOR ----
 
         self._build_param_fields()
 
-    # ---- filter parameters defined in Django admin ----
     def _build_param_fields(self):
-        self.params = list(FilterParameter.objects.filter(is_active=True).prefetch_related("options", "categories"))
+        self.params = list(FilterParameter.objects.filter(is_active=True).prefetch_related("options__categories", "categories"))
         existing = {a.parameter_id: a for a in self.instance.attributes.all()} if self.instance.pk else {}
         for p in self.params:
             name = f"param_{p.pk}"
@@ -133,6 +130,32 @@ class ListingForm(forms.ModelForm):
     @property
     def param_map(self):
         return {str(c.pk): [p.pk for p in self.params if p.applies_to(c)] for c in Category.objects.all()}
+
+    @property
+    def option_map(self):
+        """Map of {param_id: {category_id: [valid option_ids]}} for the frontend JS"""
+        all_cats = list(Category.objects.all())
+        mapping = {}
+        for p in self.params:
+            if p.kind != FilterParameter.Kind.CHOICE:
+                continue
+            param_map = {}
+            for c in all_cats:
+                valid_ids = []
+                for o in p.options.all():
+                    cats = list(o.categories.all())
+                    if not cats:
+                        valid_ids.append(str(o.pk)) # Global brand
+                    elif c in cats or (c.parent_id and any(cat.pk == c.parent_id for cat in cats)):
+                        valid_ids.append(str(o.pk)) # Brand assigned to this category or its parent
+                param_map[str(c.pk)] = valid_ids
+            mapping[str(p.pk)] = param_map
+        return mapping
+
+    @property
+    def option_text(self):
+        """Map of {option_id: "Brand Name"} for the frontend JS to rebuild dropdowns"""
+        return {str(o.pk): o.value for p in self.params for o in p.options.all()}
 
     def relevant_params(self, category):
         return [p for p in self.params if category is not None and p.applies_to(category)]
@@ -216,7 +239,20 @@ class ListingForm(forms.ModelForm):
             elif p.required and p.kind != FilterParameter.Kind.YESNO and data.get(name) in (None, ""):
                 self.add_error(name, f"Please fill in {p.name} for this category.")
 
-        # ---- SUPER VENDOR: only super vendors may submit new_brand / new_model ----
+        # SERVER-SIDE VALIDATION: Ensure the selected brand actually belongs to the category
+        cat = data.get("category")
+        for p in self.params:
+            name = f"param_{p.pk}"
+            value = data.get(name)
+            if p.pk in relevant and value and p.kind == FilterParameter.Kind.CHOICE:
+                try:
+                    opt = p.options.get(pk=int(value))
+                    cats = opt.categories.all()
+                    if cats and not (cat in cats or (cat.parent and cat.parent in cats)):
+                        self.add_error(name, f"'{opt.value}' is not available for this category.")
+                except (ValueError, FilterOption.DoesNotExist):
+                    self.add_error(name, "Invalid option selected.")
+
         if not self.can_add_brand and (data.get("new_brand") or data.get("new_model")):
             raise forms.ValidationError("You are not allowed to add new brands or models.")
         if self.can_add_brand:
@@ -226,10 +262,8 @@ class ListingForm(forms.ModelForm):
                 self.add_error("new_brand", "Brands aren't set up as a filter yet. Ask staff to create one.")
             if model and not self.model_param:
                 self.add_error("new_model", "Models aren't set up as a filter yet. Ask staff to create one.")
-        # ---- END SUPER VENDOR ----
         return data
 
-    # ---- SUPER VENDOR: create any brand/model the vendor typed ----
     def _save_new_brand_and_model(self, listing):
         brand_name = (self.cleaned_data.get("new_brand") or "").strip()
         model_name = (self.cleaned_data.get("new_model") or "").strip()
@@ -245,6 +279,8 @@ class ListingForm(forms.ModelForm):
                 parameter=param, value__iexact=brand_name,
                 defaults={"value": brand_name},
             )
+            # Auto-assign to current category for super vendors
+            opt.categories.add(listing.category)
             ListingAttribute.objects.update_or_create(
                 listing=listing, parameter=param, defaults={"option": opt},
             )
@@ -257,7 +293,6 @@ class ListingForm(forms.ModelForm):
             ListingAttribute.objects.update_or_create(
                 listing=listing, parameter=self.model_param, defaults={"option": opt},
             )
-    # ---- END SUPER VENDOR ----
 
     @transaction.atomic
     def save(self, seller=None):

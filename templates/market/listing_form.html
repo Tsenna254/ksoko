@@ -41,8 +41,9 @@
     </div>{% endfor %}
   </div>
   {{ form.param_map|json_script:"param-map" }}
+  {{ form.option_map|json_script:"option-map" }}
+  {{ form.option_text|json_script:"option-text" }}
 
-  {# ---- SUPER VENDOR: add a new brand / model on the fly ---- #}
   {% if is_super_vendor %}
   <div class="fld superbrand">
     <label for="id_new_brand">Add a new brand (super vendor)</label>
@@ -54,7 +55,6 @@
     <p class="help">Type a brand or model that isn’t in the list. It will be added and used for this listing.</p>
   </div>
   {% endif %}
-  {# ---- END SUPER VENDOR ---- #}
 
   <div class="fld"><label for="id_description">Description</label>{{ form.description }}
     <div class="help"><div class="err" id="e-description" role="alert">{{ form.description.errors }}</div><span id="dc">0/4000</span></div></div>
@@ -98,12 +98,14 @@
 <aside class="saside" aria-label="Listing preview and tips">
   <div class="pv"><div class="lab">Preview</div>
     <div class="pimg" id="pimg">Your cover photo will appear here</div>
-    <h3 id="pt">Your title</h3>
-    <span class="pm" id="pc"></span>
-    <span class="pp" id="pp">KES 0</span>
-    <span class="off" id="po" hidden></span>
-    <span class="pm" id="pk"></span>
-    <span class="pm" id="pd"></span>
+    <div class="pvtxt">
+      <h3 id="pt">Your title</h3>
+      <span class="pm" id="pc"></span>
+      <span class="pp" id="pp">KES 0</span>
+      <span class="off" id="po" hidden></span>
+      <span class="pm" id="pk"></span>
+      <span class="pm" id="pd"></span>
+    </div>
   </div>
   <div class="tips"><h3>Tips for a quick sale</h3>
     <ul><li>Shoot in daylight against a plain background.</li><li>Show every side, plus any scratches or marks.</li><li>Put the brand and model in the title.</li><li>Start auctions low to attract more bids.</li></ul></div>
@@ -157,17 +159,22 @@
     var src=photos.length?photos[0].url:(keep?keep.src:"");
     $("pimg").innerHTML=src?'<img src="'+src+'" alt="Cover photo preview">':"Your cover photo will appear here";
     $("pt").textContent=$("id_title").value.trim()||"Your title";
-    var c=$("id_condition");$("pc").textContent=c.options[c.selectedIndex].text;
+    var c=$("id_condition");
+    if(c) $("pc").textContent=c.options[c.selectedIndex].text;
     var off=!auc&&orig>price&&price>0?Math.round((1-price/orig)*100):0;
     $("pp").innerHTML=kes(price)+(off?"<s>"+kes(orig)+"</s>":"");
     $("po").hidden=!off;$("po").textContent=off+"% off";
     var d=$("id_duration");
     $("pk").textContent=auc?"Auction"+(d?", ends in "+d.options[d.selectedIndex].text:""):"Buy it now";
-    $("pd").textContent=$("id_free_delivery").checked?"Free delivery":($("id_delivery_fee").value>0?"Delivery "+kes(+$("id_delivery_fee").value):"Delivery fee to be set");
-    $("tc").textContent=$("id_title").value.length+"/120";$("dc").textContent=$("id_description").value.length+"/4000";
-    var qty=+$("id_quantity").value||1,cod=$("id_allow_cod").checked&&!auc,cf=$("codfee");
-    cf.hidden=!cod;
-    if(cod)cf.textContent="One-time fee: KES "+Math.round(price*qty*PCT/100).toLocaleString("en-US")+" ("+PCT+"% of KES "+(price*qty).toLocaleString("en-US")+"). You'll pay it right after listing.";
+    var fd=$("id_free_delivery");
+    $("pd").textContent=(fd && fd.checked)?"Free delivery":($("id_delivery_fee").value>0?"Delivery "+kes(+$("id_delivery_fee").value):"Delivery fee to be set");
+    $("tc").textContent=$("id_title").value.length+"/120";
+    $("dc").textContent=$("id_description").value.length+"/4000";
+    var qty=+$("id_quantity").value||1,cod=$("id_allow_cod")&&$("id_allow_cod").checked&&!auc,cf=$("codfee");
+    if(cf) {
+      cf.hidden=!cod;
+      if(cod) cf.textContent="One-time fee: KES "+Math.round(price*qty*PCT/100).toLocaleString("en-US")+" ("+PCT+"% of KES "+(price*qty).toLocaleString("en-US")+"). You'll pay it right after listing.";
+    }
   }
   function syncType(){
     var a=isAuc();
@@ -175,12 +182,14 @@
     $("pl").textContent=a?"Starting bid":"Price";
     preview();
   }
-  $("feew").hidden=$("id_free_delivery").checked;
-  $("id_free_delivery").addEventListener("change",function(){
-    $("feew").hidden=this.checked;
-    if(!this.checked&&!(+$("id_delivery_fee").value>0))$("id_delivery_fee").value="";
-    preview();
-  });
+  if($("feew")) $("feew").hidden=$("id_free_delivery").checked;
+  if($("id_free_delivery")) {
+    $("id_free_delivery").addEventListener("change",function(){
+      if($("feew")) $("feew").hidden=this.checked;
+      if(!this.checked&&!(+$("id_delivery_fee").value>0))$("id_delivery_fee").value="";
+      preview();
+    });
+  }
   document.querySelectorAll("input[name=listing_type]").forEach(function(r){r.addEventListener("change",syncType)});
   ["id_title","id_category","id_condition","id_description","id_price","id_original_price","id_delivery_fee","id_duration","id_quantity","id_allow_cod"].forEach(function(i){var el=$(i);if(el)el.addEventListener("input",preview)});
 
@@ -202,20 +211,55 @@
     bad("delivery_fee",(!$("id_free_delivery").checked&&!(+$("id_delivery_fee").value>0))?"Enter a delivery fee, or choose free delivery.":"");
     if(!ok){e.preventDefault();var el=target(first);el.scrollIntoView({block:"center"});if(first!=="photos")el.focus()}
   });
+
   // Show only the product details (brand, size...) that fit the chosen category.
-  var pmap=JSON.parse(document.getElementById("param-map").textContent),catSel=$("id_category");
+  var pmap=JSON.parse(document.getElementById("param-map").textContent);
+  var omap=JSON.parse(document.getElementById("option-map").textContent);
+  var otext=JSON.parse(document.getElementById("option-text").textContent);
+  var catSel=$("id_category");
+
   function syncParams(){
-    var ids=(pmap[catSel.value]||[]).map(String);
-    document.querySelectorAll(".paramrow").forEach(function(r){r.hidden=ids.indexOf(r.dataset.param)<0});
+    var catId = catSel.value;
+    var validParams = (pmap[catId] || []).map(String);
+
+    document.querySelectorAll(".paramrow").forEach(function(r){
+      var pid = r.dataset.param;
+      var isVisible = validParams.indexOf(pid) >= 0;
+      r.hidden = !isVisible;
+
+      // Rebuild the Brand select options based on the category
+      if (isVisible) {
+        var select = r.querySelector("select");
+        if (select) {
+          var currentVal = select.value;
+          var validOpts = (omap[pid] && omap[pid][catId]) || [];
+
+          // If the currently selected option is no longer valid, clear it
+          if (currentVal && validOpts.indexOf(currentVal) < 0) {
+              currentVal = "";
+          }
+
+          select.innerHTML = '<option value="">Choose...</option>';
+          validOpts.forEach(function(oid) {
+            var opt = document.createElement("option");
+            opt.value = oid;
+            opt.textContent = otext[oid];
+            if (oid === currentVal) opt.selected = true;
+            select.appendChild(opt);
+          });
+        }
+      }
+    });
   }
-  catSel.addEventListener("change",syncParams);syncParams();
+  catSel.addEventListener("change",syncParams);
+  syncParams();
   syncType();
 
-  // Two-step category picker: choose a category, then (if it has any) a sub category.
+  // Two-step category picker
   fetch("{% url 'category_tree' %}",{credentials:"same-origin",headers:{"Accept":"application/json"}})
     .then(function(r){if(!r.ok)throw new Error("bad response");return r.json()})
     .then(buildPicker)
-    .catch(function(){/* leave the normal dropdown as it is */});
+    .catch(function(){});
 
   function buildPicker(tree){
     var byId={},parentOf={};
