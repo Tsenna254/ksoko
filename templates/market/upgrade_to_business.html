@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Business Registration Required{% endblock %}
+{% block content %}
+<div class="formcard" style="text-align: center; margin-top: 60px; border-top: 6px solid var(--deal);">
+
+    <div style="font-size: 48px; margin-bottom: 16px;">🛑</div>
+
+    <h1 style="color: var(--deal); margin-bottom: 12px;">Business Registration Required</h1>
+
+    <p class="lead" style="margin-bottom: 24px;">
+        You have exceeded the limits for individual sellers on Ksoko. To protect buyers and comply with marketplace regulations, you must now register as a business to continue listing items.
+    </p>
+
+    <div class="msg warning" style="text-align: left; margin-bottom: 24px; background: #FFF3CD; color: #856404; border: 1px solid #FFEEBA;">
+        <strong>Why is this happening?</strong>
+        <ul style="margin: 8px 0 0 16px; padding: 0;">
+            <li>You have made over KES 200,000 in sales (excluding high-value items over KES 60,000).</li>
+            <li>Or, you have sold more than 4 items in a single category.</li>
+        </ul>
+    </div>
+
+    <form method="post" style="text-align: left;">
+        {% csrf_token %}
+        <div class="fld">
+            <label for="business_name">Registered Business Name</label>
+            <input type="text" name="business_name" id="business_name" required placeholder="e.g., TechHub Kenya Ltd" value="{{ sec.business_name }}">
+        </div>
+        <div class="fld">
+            <label for="business_reg_number">KRA PIN or Business Registration No.</label>
+            <input type="text" name="business_reg_number" id="business_reg_number" required placeholder="e.g., P051234567X" value="{{ sec.business_reg_number }}">
+        </div>
+        <button type="submit" class="solid" style="width: 100%; margin-top: 10px; background: var(--deal); border-color: var(--deal);">
+            Submit for Approval
+        </button>
+    </form>
+
+    <p style="margin-top: 20px; font-size: 13px; color: var(--muted);">
+        Once submitted, our team will review your details. You will be notified via email when your business account is approved.
+    </p>
+</div>
+{% endblock %}

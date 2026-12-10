@@ -6,7 +6,7 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.core.exceptions import ValidationError
-from django.db.models import Avg, Count, F, OuterRef, Q, Subquery
+from django.db.models import Avg, Count, F, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
@@ -281,7 +281,20 @@ class Order(models.Model):
         self.total = self.amount + self.delivery_fee
         if not self.title:
             self.title = self.listing.title
+
+        # Track old status to trigger business limits if changed manually
+        old_status = None
+        if self.pk:
+            old_status = Order.objects.filter(pk=self.pk).values_list('status', flat=True).first()
+
         super().save(*args, **kwargs)
+
+        # Trigger business evaluation if status changed to COMPLETED or away from COMPLETED
+        if hasattr(self.seller, "security"):
+            if self.status == self.Status.COMPLETED and old_status != self.Status.COMPLETED:
+                self.seller.security.evaluate_business_status()
+            elif old_status == self.Status.COMPLETED and self.status != self.Status.COMPLETED:
+                self.seller.security.evaluate_business_status()
 
     def __str__(self):
         return f"Order #{self.pk}: {self.title}"
@@ -483,6 +496,10 @@ class Payment(models.Model):
         self.save(update_fields=["status", "confirmed_at", "confirmed_by", "note"])
         self.orders.update(status=Order.Status.COMPLETED, completed_at=now)
         self.listing_fees.update(status="paid", paid_at=now)
+
+        for order in self.orders.all():
+            if hasattr(order.seller, "security"):
+                order.seller.security.evaluate_business_status()
         return True
 
     @transaction.atomic
@@ -496,6 +513,10 @@ class Payment(models.Model):
             else:
                 order.status = Order.Status.CANCELLED
                 order.save(update_fields=["status"])
+
+                if hasattr(order.seller, "security"):
+                    order.seller.security.evaluate_business_status()
+
                 listing = Listing.objects.select_for_update().get(pk=order.listing_id)
                 listing.quantity += order.quantity
                 if listing.status == Listing.Status.SOLD:
@@ -707,6 +728,12 @@ class SearchEvent(models.Model):
 
 
 class AccountSecurity(models.Model):
+    class BusinessStatus(models.TextChoices):
+        INDIVIDUAL = "individual", "Individual"
+        REQUIRES_BUSINESS = "requires_business", "Limit Reached - Must Upgrade"
+        PENDING = "pending", "Business Details Submitted"
+        VERIFIED = "verified", "Verified Business"
+
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="security")
     email_verified = models.BooleanField(default=False)
     verified_at = models.DateTimeField(null=True, blank=True)
@@ -716,6 +743,33 @@ class AccountSecurity(models.Model):
         help_text="Allow this vendor to add new brands and models while uploading listings.",
     )
     super_vendor_since = models.DateTimeField(null=True, blank=True)
+
+    total_sales_volume = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, help_text="Volume of items under 60k")
+    business_status = models.CharField(max_length=20, choices=BusinessStatus.choices, default=BusinessStatus.INDIVIDUAL)
+    business_name = models.CharField(max_length=100, blank=True)
+    business_reg_number = models.CharField(max_length=50, blank=True, help_text="Company Reg No or KRA PIN")
+
+    def evaluate_business_status(self):
+        """Checks if the seller has exceeded limits and needs to upgrade."""
+        completed_orders = Order.objects.filter(seller=self.user, status=Order.Status.COMPLETED)
+
+        # 1. Calculate Volume (Only items <= 60,000)
+        eligible_orders = completed_orders.filter(amount__lte=60000)
+        eligible_volume = eligible_orders.aggregate(total=Sum('amount'))['total'] or Decimal("0.00")
+        self.total_sales_volume = eligible_volume
+
+        # 2. Calculate Category Sales Counts (Summing quantities)
+        category_counts = completed_orders.values('listing__category').annotate(
+            total_sold=Sum('quantity')
+        )
+        has_exceeded_category_limit = any(item['total_sold'] > 4 for item in category_counts)
+
+        # 3. Apply Logic
+        if self.business_status == self.BusinessStatus.INDIVIDUAL:
+            if eligible_volume >= Decimal("200000.00") or has_exceeded_category_limit:
+                self.business_status = self.BusinessStatus.REQUIRES_BUSINESS
+
+        self.save(update_fields=["total_sales_volume", "business_status"])
 
     def grant_super_vendor(self):
         self.is_super_vendor = True

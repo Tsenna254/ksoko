@@ -71,7 +71,6 @@ def listing_list(request):
     if current:
         brand_param = FilterParameter.objects.filter(name__iexact="Brand").first()
         if brand_param:
-            # Find brands that have active listings in this category (or its subcategories)
             active_listings = Listing.objects.filter(
                 status=Listing.Status.ACTIVE,
                 category__in=current.family_ids()
@@ -82,7 +81,6 @@ def listing_list(request):
                 option__isnull=False
             ).values_list('option_id', flat=True)
 
-            # Filter by categories on the FilterOption itself
             brands = FilterOption.objects.filter(
                 pk__in=brand_option_ids,
                 parameter=brand_param
@@ -135,6 +133,11 @@ def listing_detail(request, pk):
 
 @login_required
 def create_listing(request):
+    # THE WALL: Block listing creation if limit reached
+    if hasattr(request.user, "security") and request.user.security.business_status == AccountSecurity.BusinessStatus.REQUIRES_BUSINESS:
+        messages.error(request, "You have reached the limit for individual sellers. You must register as a business to list more items.")
+        return redirect("upgrade_to_business")
+
     form = ListingForm(request.POST or None, request.FILES or None, user=request.user)
     if request.method == "POST" and form.is_valid():
         listing = form.save(seller=request.user)
@@ -150,7 +153,32 @@ def create_listing(request):
 
 
 @login_required
+def upgrade_to_business(request):
+    sec = request.user.security
+    if request.method == "POST":
+        business_name = request.POST.get("business_name", "").strip()
+        reg_number = request.POST.get("business_reg_number", "").strip()
+
+        if not business_name or not reg_number:
+            messages.error(request, "Both Business Name and Registration Number are required.")
+        else:
+            sec.business_name = business_name
+            sec.business_reg_number = reg_number
+            sec.business_status = AccountSecurity.BusinessStatus.PENDING
+            sec.save(update_fields=["business_name", "business_reg_number", "business_status"])
+            messages.success(request, "Your business details have been submitted for review. You can continue listing.")
+            return redirect("my_listings")
+
+    return render(request, "market/upgrade_to_business.html", {"sec": sec})
+
+
+@login_required
 def edit_listing(request, pk):
+    # THE WALL: Block editing if limit reached
+    if hasattr(request.user, "security") and request.user.security.business_status == AccountSecurity.BusinessStatus.REQUIRES_BUSINESS:
+        messages.error(request, "You have reached the limit for individual sellers. Please register as a business to manage your listings.")
+        return redirect("upgrade_to_business")
+
     listing = get_object_or_404(Listing, pk=pk, seller=request.user)
     if listing.status != Listing.Status.ACTIVE:
         messages.error(request, "Sold or ended listings can't be edited.")

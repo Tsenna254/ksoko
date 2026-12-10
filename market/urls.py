@@ -9,6 +9,11 @@ urlpatterns = [
     path("listings/", views.listing_list, name="listing_list"),
     path("listings/<int:pk>/", views.listing_detail, name="listing_detail"),
     path("sell/", views.create_listing, name="sell"),
+
+    # ---- BUSINESS WALL ----
+    path("my/upgrade-business/", views.upgrade_to_business, name="upgrade_to_business"),
+    # -----------------------
+
     path("categories/tree/", catalog.category_tree, name="category_tree"),
     path("support/send/", support.visitor_send, name="support_send"),
     path("support/poll/", support.visitor_poll, name="support_poll"),

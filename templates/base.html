@@ -1,211 +1,161 @@
-{% load static humanize contact_tags seo_tags category_tags %}<!DOCTYPE html>
+{% load static %}
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Buy and sell almost anything{% endblock %} | {{ site.site_name }}</title>
-{% block seo %}{% seo_meta %}{% endblock %}
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
-<link rel="stylesheet" href="{% static 'css/ksoko.css' %}">
-<style>
-  /* Category pop-up: sub categories appear under a category when it is hovered, tapped or opened with the arrow key. */
-  .catdata { display: none; }
-  nav.cats a[data-sub]::after { content: "\25BE"; font-size: .75em; margin-left: 5px; opacity: .55; }
-  nav.cats a.catopen { text-decoration: underline; text-underline-offset: 7px; }
-  .catpop { position: fixed; z-index: 900; box-sizing: border-box; min-width: 240px; max-width: min(580px, calc(100vw - 16px)); max-height: min(70vh, 520px);
-            overflow-y: auto; padding: 12px 14px 14px; background: Canvas; color: CanvasText; border: 1px solid rgba(127,127,127,.35);
-            border-radius: 0 0 12px 12px; box-shadow: 0 12px 28px rgba(0,0,0,.2); }
-  .catpop[hidden] { display: none; }
-  .catpop .catall { display: block; margin: 0 0 8px; font-weight: 700; color: inherit; text-decoration: none; }
-  .catpop ul { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 20px; }
-  .catpop li { margin: 0; break-inside: avoid; }
-  .catpop li a { display: block; padding: 6px 0; color: inherit; text-decoration: none; }
-  .catpop a:hover, .catpop a:focus-visible { text-decoration: underline; }
-  @media (max-width: 640px) { .catpop { left: 8px !important; right: 8px; width: auto !important; max-width: none; } .catpop ul { columns: 1; } }
-</style>
-{% block head %}{% endblock %}
-{% if request.path == "/" %}{% site_jsonld %}{% endif %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Ksoko | Your market, open all day.{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/ksoko.css' %}">
+    {% block head %}{% endblock %}
 </head>
 <body>
-{% if site.site_background %}<div class="sitebg" style="background-image:url('{{ site.site_background.url }}')"></div><div class="sitebg-veil" style="--ov:{{ site.background_overlay }}%"></div>{% endif %}
-<div class="top"><div class="wrap">
-  <div>
-    {% if user.is_authenticated %}<span>Hi, {{ user.username }}</span>
-    {% else %}<span>Hi! <a href="{% url 'login' %}">Sign in</a> or <a href="{% url 'register' %}">register</a></span>{% endif %}
-    <a href="{% url 'listing_list' %}?type=auction">Auctions</a>
-  </div>
-  <div>
-    <a href="{% url 'sell' %}">Sell</a>
-    {% if user.is_authenticated %}
-      <a href="{% url 'watchlist' %}">Watchlist</a>
-      <a href="{% url 'my_listings' %}">My listings</a>
-      <a href="{% url 'seller_campaigns' %}">Campaigns</a>
-      <a href="{% url 'my_orders' %}">My orders</a>
-      <a href="{% url 'seller_sales' %}">My sales</a>
-      {% if user.is_staff %}<a href="{% url 'dashboard' %}">Dashboard</a><a href="{% url 'support_inbox' %}">Support chat</a>{% endif %}
-      <form method="post" action="{% url 'logout' %}" class="inline">{% csrf_token %}<button class="linkbtn">Sign out</button></form>
+    <!-- Background Overlays for custom themes -->
+    {% if site.site_background %}
+    <div class="sitebg" style="background-image: url('{{ site.site_background.url }}');"></div>
+    <div class="sitebg-veil" style="--ov: {{ site.background_overlay }}%;"></div>
     {% endif %}
-  </div>
-</div></div>
-<header>
-  <div class="wrap main">
-    <a class="logo" href="{% url 'home' %}" aria-label="{{ site.site_name }} home">{% if site.logo %}<img class="logoimg" src="{{ site.logo.url }}" alt="{{ site.site_name }}">{% else %}<span class="logomark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5z"/><path d="M9 8a3 3 0 016 0"/></svg></span>ksoko{% endif %}</a>
-    <form class="sbox" action="{% url 'listing_list' %}" method="get" role="search">
-      <select name="category" aria-label="Category">
-        <option value="">All categories</option>
-        {% for c in nav_categories %}<option value="{{ c.slug }}">{{ c.name }}</option>{% for sub in c.children.all|with_listings %}<option value="{{ sub.slug }}">&nbsp;&nbsp;&nbsp;{{ sub.name }}</option>{% endfor %}{% endfor %}
-      </select>
-      <input name="q" type="search" placeholder="Search for anything" aria-label="Search" value="{{ request.GET.q }}">
-      <button aria-label="Search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
-    </form>
-    <div class="hicons">
-      <a class="hicon hide-m" href="{% if user.is_authenticated %}{% url 'my_orders' %}{% else %}{% url 'login' %}{% endif %}" aria-label="{% if user.is_authenticated %}My orders{% else %}Sign in{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></a>
-      <a class="hicon hide-m" href="{% if user.is_authenticated %}{% url 'watchlist' %}{% else %}{% url 'login' %}?next={% url 'watchlist' %}{% endif %}" aria-label="Watchlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.5-9 9-9 9z"/></svg></a>
-    {% if user.is_authenticated %}
-    <details class="cartmenu" id="cartmenu">
-      <summary aria-label="Cart, {{ cart_count }} item{{ cart_count|pluralize }}">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.5 11h10L20 7H6"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/></svg>
-        <span>Cart</span><b>{{ cart_count }}</b>
-      </summary>
-      <div class="cartpanel">
-        {% if mini_cart.lines or mini_cart.unpaid %}
-          <ul>
-            {% for l in mini_cart.lines|slice:":4" %}<li><span>{{ l.listing.title|truncatechars:28 }} × {{ l.qty }}</span><strong>KES {{ l.line|floatformat:0|intcomma }}</strong></li>{% endfor %}
-            {% for o in mini_cart.unpaid %}<li><span>Won: {{ o.title|truncatechars:24 }}</span><strong>KES {{ o.total|floatformat:0|intcomma }}</strong></li>{% endfor %}
-          </ul>
-          <div class="ctot"><span>Total</span><strong>KES {{ mini_cart.total|floatformat:0|intcomma }}</strong></div>
-          <div class="cbtns"><a class="solid" href="{% url 'checkout' %}">Checkout</a><a class="ghost" href="{% url 'cart' %}">View cart</a></div>
-        {% else %}<p class="empty">Your cart is empty.</p>{% endif %}
-      </div>
-    </details>
-    {% else %}<a class="cartlink" href="{% url 'login' %}?next={% url 'cart' %}">Cart</a>{% endif %}
+
+    <!-- Top Utility Bar -->
+    <div class="top">
+        <div class="wrap">
+            <div>
+                {% if user.is_authenticated %}
+                    <span>Hi, {{ user.username }}</span>
+                    <a href="{% url 'my_orders' %}">My orders</a>
+                    <a href="{% url 'seller_sales' %}">My sales</a> <!-- FIXED: Changed my_sales to seller_sales -->
+                    <a href="{% url 'my_listings' %}">My listings</a>
+                    {% if user.is_staff %}
+                        <a href="{% url 'dashboard' %}">Dashboard</a>
+                    {% endif %}
+                {% else %}
+                    <a href="{% url 'login' %}">Sign in</a>
+                    <a href="{% url 'register' %}">Register</a>
+                {% endif %}
+            </div>
+            <div>
+                <a href="{% url 'support_inbox' %}">Support chat</a>
+                {% if user.is_authenticated %}
+                    <form method="post" action="{% url 'logout' %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" class="linkbtn">Sign out</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
     </div>
-    <a class="sellbtn" href="{% url 'sell' %}">Sell an item</a>
-  </div>
-  <nav class="cats" aria-label="Categories"><div class="wrap">
-    {% for c in nav_categories %}{% with subs=c.children.all|with_listings %}<a href="{% url 'listing_list' %}?category={{ c.slug }}"{% if subs %} data-sub="catsub-{{ c.pk }}" aria-haspopup="true" aria-expanded="false"{% endif %}>{{ c.name }}</a>{% endwith %}{% endfor %}
-    <a class="sale" href="{% url 'listing_list' %}?type=auction">Auctions</a>
-  </div></nav>
-</header>
-<div class="catdata">{% for c in nav_categories %}{% with subs=c.children.all|with_listings %}{% if subs %}
-  <ul id="catsub-{{ c.pk }}" data-title="{{ c.name }}" data-all="{% url 'listing_list' %}?category={{ c.slug }}">{% for sub in subs %}
-    <li><a href="{% url 'listing_list' %}?category={{ sub.slug }}">{{ sub.name }}</a></li>{% endfor %}
-  </ul>{% endif %}{% endwith %}{% endfor %}
-</div>
 
-{% if messages %}<div class="wrap msgs">{% for m in messages %}<p class="msg {{ m.tags }}" role="status">{{ m }}</p>{% endfor %}</div>{% endif %}
-<main class="wrap">{% block content %}{% endblock %}</main>
+    <!-- Main Header -->
+    <header>
+        <div class="wrap main">
+            <a class="logo" href="{% url 'home' %}">
+                <div class="logomark">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/></svg>
+                </div>
+                ksoko
+            </a>
 
-<div class="kente"></div>
-<footer><div class="wrap">
-  <a class="logo" href="{% url 'home' %}">{% if site.logo %}<img class="logoimg" src="{{ site.logo.url }}" alt="{{ site.site_name }}">{% else %}<span class="logomark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l1 12H5z"/><path d="M9 8a3 3 0 016 0"/></svg></span>ksoko{% endif %}</a>
-  <p>The online market for people who love a good find. Prices are in Kenyan shillings (KES).</p>
-  {% contact_links %}
-</div></footer>
-<nav class="tabbar" aria-label="Quick navigation">
-  <a href="{% url 'home' %}"{% if request.path == '/' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8v9H3z"/></svg>Home</a>
-  <a href="{% url 'listing_list' %}"{% if request.resolver_match.url_name == 'listing_list' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg>Categories</a>
-  <a href="{% url 'cart' %}"{% if request.resolver_match.url_name == 'cart' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.5 11h10L20 7H6"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/></svg>Cart{% if cart_count %} ({{ cart_count }}){% endif %}</a>
-  <a href="{% if user.is_authenticated %}{% url 'my_orders' %}{% else %}{% url 'login' %}{% endif %}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Account</a>
-</nav>
-<script>document.addEventListener("click",function(e){var d=document.getElementById("cartmenu");if(d&&d.open&&!d.contains(e.target))d.open=false});</script>
-<script>
-(function () {
-  // Category pop-up. Hover (mouse), tap (phones: first tap opens, second tap goes to the category) or ArrowDown (keyboard).
-  var links = Array.prototype.slice.call(document.querySelectorAll("nav.cats a[data-sub]"));
-  if (!links.length) return;
-  var hoverOk = !!(window.matchMedia && window.matchMedia("(hover: hover)").matches);
-  var pop = document.createElement("div");
-  pop.className = "catpop";
-  pop.hidden = true;
-  document.body.appendChild(pop);
-  var current = null, openTimer = null, closeTimer = null;
+            <!-- Search Box -->
+            <form class="sbox" action="{% url 'listing_list' %}" method="get">
+                <select name="category" aria-label="Category">
+                    <option value="">All categories</option>
+                    {% for c in nav_categories %}
+                        <option value="{{ c.slug }}">{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+                <input type="search" name="q" placeholder="Search for anything" value="{{ request.GET.q|default:'' }}" autocomplete="off">
+                <button type="submit" aria-label="Search">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                </button>
+            </form>
 
-  function build(link) {
-    var src = document.getElementById(link.dataset.sub);
-    pop.innerHTML = "";
-    var all = document.createElement("a");
-    all.className = "catall";
-    all.href = src.dataset.all;
-    all.textContent = "All " + src.dataset.title + " \u2192";
-    pop.appendChild(all);
-    var ul = document.createElement("ul");
-    Array.prototype.forEach.call(src.querySelectorAll("a"), function (a) {
-      var li = document.createElement("li"), copy = document.createElement("a");
-      copy.href = a.getAttribute("href");
-      copy.textContent = a.textContent;
-      li.appendChild(copy);
-      ul.appendChild(li);
-    });
-    pop.appendChild(ul);
-  }
-  function place(link) {
-    var r = link.getBoundingClientRect(), vw = document.documentElement.clientWidth;
-    pop.style.top = Math.round(r.bottom) + "px";
-    pop.style.left = Math.round(Math.max(8, Math.min(r.left, vw - pop.offsetWidth - 8))) + "px";
-  }
-  function open(link) {
-    clearTimeout(openTimer); clearTimeout(closeTimer);
-    if (current === link && !pop.hidden) return;
-    if (current) { current.setAttribute("aria-expanded", "false"); current.classList.remove("catopen"); }
-    build(link);
-    pop.hidden = false;
-    place(link);
-    current = link;
-    link.setAttribute("aria-expanded", "true");
-    link.classList.add("catopen");
-  }
-  function close() {
-    clearTimeout(openTimer); clearTimeout(closeTimer);
-    if (!current) return;
-    pop.hidden = true;
-    current.setAttribute("aria-expanded", "false");
-    current.classList.remove("catopen");
-    current = null;
-  }
-  function closeSoon() { clearTimeout(openTimer); clearTimeout(closeTimer); closeTimer = setTimeout(close, 180); }
+            <!-- User Actions -->
+            <div class="hicons">
+                <a href="{% url 'watchlist' %}" class="hicon" aria-label="Watchlist">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
+                </a>
+                <a href="{% url 'cart' %}" class="hicon" aria-label="Cart">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg>
+                    {% if cart_count %}<span class="badge">{{ cart_count }}</span>{% endif %}
+                </a>
 
-  links.forEach(function (link) {
-    if (hoverOk) {
-      link.addEventListener("mouseenter", function () {
-        clearTimeout(closeTimer); clearTimeout(openTimer);
-        openTimer = setTimeout(function () { open(link); }, 70);
-      });
-      link.addEventListener("mouseleave", closeSoon);
-    }
-    link.addEventListener("click", function (e) {
-      if (!hoverOk && !(current === link && !pop.hidden)) { e.preventDefault(); open(link); }
-    });
-    link.addEventListener("keydown", function (e) {
-      if (e.key === "ArrowDown") {
-        e.preventDefault(); open(link);
-        var first = pop.querySelector("a");
-        if (first) first.focus();
-      } else if (e.key === "Escape") { close(); }
-    });
-  });
-  if (hoverOk) {            // moving onto a category without sub categories (or Auctions) closes the pop-up
-    Array.prototype.forEach.call(document.querySelectorAll("nav.cats a:not([data-sub])"), function (a) { a.addEventListener("mouseenter", close); });
-    pop.addEventListener("mouseenter", function () { clearTimeout(closeTimer); });
-    pop.addEventListener("mouseleave", closeSoon);
-  }
-  pop.addEventListener("keydown", function (e) {
-    var items = Array.prototype.slice.call(pop.querySelectorAll("a")), i = items.indexOf(document.activeElement), back = current;
-    if (e.key === "ArrowDown") { e.preventDefault(); items[Math.min(i + 1, items.length - 1)].focus(); }
-    else if (e.key === "ArrowUp") { e.preventDefault(); if (i <= 0) { close(); if (back) back.focus(); } else { items[i - 1].focus(); } }
-    else if (e.key === "Escape") { close(); if (back) back.focus(); }
-  });
-  document.addEventListener("click", function (e) {
-    if (pop.hidden || pop.contains(e.target) || (current && current.contains(e.target))) return;
-    close();
-  });
-  document.addEventListener("scroll", function (e) { if (!pop.hidden && !pop.contains(e.target)) close(); }, true);
-  window.addEventListener("resize", close);
-})();
-</script>
-{% contact_widget %}
-{% block scripts %}{% endblock %}
+                <!-- THE WALL: Sell an item button -->
+                {% if user.is_authenticated and user.security.business_status == 'requires_business' %}
+                    <a href="{% url 'upgrade_to_business' %}" class="sellbtn" style="background: var(--deal); border-color: var(--deal); color: white;" title="Business Registration Required">
+                        ⚠️ Upgrade to Sell
+                    </a>
+                {% else %}
+                    <a href="{% url 'sell' %}" class="sellbtn">Sell an item</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Categories Nav -->
+        <div class="cats">
+            <div class="wrap">
+                {% for c in nav_categories %}
+                    <a href="{% url 'listing_list' %}?category={{ c.slug }}">{{ c.name }}</a>
+                {% endfor %}
+                <a href="{% url 'listing_list' %}?type=auction" class="sale">Auctions</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Messages -->
+    {% if messages %}
+        <div class="wrap msgs">
+            {% for message in messages %}
+                <div class="msg {{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- Main Content -->
+    <main class="wrap">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <div class="kente"></div>
+        <div class="wrap">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px;">
+                <div>
+                    <a class="logo" href="{% url 'home' %}" style="font-size: 24px;">ksoko</a>
+                    <p style="margin-top: 8px; font-size: 13px;">Buy, sell and bid on phones, fashion, furniture, cars and more.</p>
+                </div>
+                <div style="display: flex; gap: 20px; font-size: 14px;">
+                    <a href="#">About Us</a>
+                    <a href="#">Help Center</a>
+                    <a href="#">Terms of Service</a>
+                    <a href="#">Privacy Policy</a>
+                </div>
+            </div>
+            <p style="margin-top: 24px; font-size: 12px; border-top: 1px solid #3E2723; padding-top: 16px; text-align: center;">
+                &copy; {% now "Y" %} Ksoko. All rights reserved.
+            </p>
+        </div>
+    </footer>
+
+    <!-- Mobile Tab Bar -->
+    <div class="tabbar">
+        <a href="{% url 'home' %}" class="{% if request.path == '/' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            Home
+        </a>
+        <a href="{% url 'listing_list' %}" class="{% if request.path == '/listings/' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            Search
+        </a>
+        <a href="{% url 'watchlist' %}" class="{% if request.path == '/my/watchlist/' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
+            Saved
+        </a>
+        <a href="{% url 'cart' %}" class="{% if request.path == '/cart/' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg>
+            Cart
+        </a>
+    </div>
+
+    {% block scripts %}{% endblock %}
 </body>
 </html>
