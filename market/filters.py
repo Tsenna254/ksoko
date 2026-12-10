@@ -131,9 +131,9 @@ def toolbar(request, current, specs):
     )
     if current:
         active_attr_qs = active_attr_qs.filter(listing__category__in=current.family_ids())
-
+    
     available_option_ids = set(active_attr_qs.values_list('option_id', flat=True).distinct())
-
+    
     # Keep currently selected options so the user can uncheck them
     for p in specs:
         key = f"p{p.pk}"
@@ -175,14 +175,18 @@ def toolbar(request, current, specs):
     for p in shown:
         key = f"p{p.pk}"
         chosen = {x for x in GET.getlist(key)}
-
+        
         # Filter the options to only those available in this category
         if p.kind == FilterParameter.Kind.CHOICE:
+            # Create a list of valid IDs that includes the current category and its parent
             valid_categories = current.family_ids() if current else []
+            if current and current.parent_id:
+                valid_categories.append(current.parent_id)
+                
             param_options = []
             for o in p.options.all():
                 has_cats = o.categories.all()
-                # Option is valid if it has no categories assigned, or overlaps with the current category family
+                # Option is valid if it has no categories assigned, or overlaps with the valid categories
                 if not has_cats or any(c.pk in valid_categories for c in has_cats):
                     if o.pk in available_option_ids:
                         param_options.append(o)

@@ -65,7 +65,7 @@ def listing_list(request):
     suggested = recommend_for(request, 4)[0] if not page.object_list else []
     params = request.GET.copy()
     params.pop("page", None)
-
+    
     # ---- FETCH BRANDS FOR THE CAROUSEL ----
     brands = []
     if current:
@@ -80,12 +80,17 @@ def listing_list(request):
                 parameter=brand_param,
                 option__isnull=False
             ).values_list('option_id', flat=True)
-
+            
+            # Build valid IDs (current category + parent category)
+            valid_ids = current.family_ids()
+            if current.parent_id:
+                valid_ids.append(current.parent_id)
+            
             brands = FilterOption.objects.filter(
                 pk__in=brand_option_ids,
                 parameter=brand_param
             ).filter(
-                Q(categories__in=current.family_ids()) | Q(categories__isnull=True)
+                Q(categories__in=valid_ids) | Q(categories__isnull=True)
             ).distinct().order_by('value')
     # ----------------------------------------
 
@@ -100,205 +105,3 @@ def listing_list(request):
     context.update(filters.toolbar(request, current, specs))
     context["landing"] = bool(current and not q and not context["chips"] and page.number == 1)
     return render(request, "market/listing_list.html", context)
-
-
-def listing_detail(request, pk):
-    listing = get_object_or_404(
-        Listing.objects.select_related("seller", "category").prefetch_related("images"), pk=pk
-    )
-    user = request.user
-    is_seller = user.is_authenticated and listing.seller_id == user.id
-    return render(request, "market/listing_detail.html", {
-        "listing": listing,
-        "is_seller": is_seller,
-        "can_bid": listing.is_auction and listing.is_open and not is_seller,
-        "can_buy": not listing.is_auction and listing.is_open and not is_seller,
-        "bid_form": BidForm(initial={"amount": listing.min_next_bid}),
-        "bids": listing.bids.select_related("bidder")[:5],
-        "bid_count": listing.bids.count(),
-        "watching": user.is_authenticated and Watch.objects.filter(user=user, listing=listing).exists(),
-        "similar": recommend_for(request, 4, seed=listing)[0],
-        "attributes": listing.attributes.select_related("parameter", "option"),
-        "reviews": listing.reviews.select_related("reviewer")[:10],
-        "product_rating": listing.reviews.aggregate(avg=Avg("product_rating"), n=Count("id")),
-        "seller_rating": Review.objects.filter(seller=listing.seller).aggregate(avg=Avg("seller_rating"), n=Count("id")),
-        "won_order": (Order.objects.filter(listing=listing, buyer=user, status=Order.Status.UNPAID).first()
-                      if user.is_authenticated else None),
-        "order_to_rate": (Order.objects.filter(listing=listing, buyer=user, status=Order.Status.COMPLETED, review__isnull=True).first()
-                          if user.is_authenticated else None),
-    })
-
-
-# ---- Customer uploads: creating, editing and deleting listings -------------
-
-@login_required
-def create_listing(request):
-    # THE WALL: Block listing creation if limit reached
-    if hasattr(request.user, "security") and request.user.security.business_status == AccountSecurity.BusinessStatus.REQUIRES_BUSINESS:
-        messages.error(request, "You have reached the limit for individual sellers. You must register as a business to list more items.")
-        return redirect("upgrade_to_business")
-
-    form = ListingForm(request.POST or None, request.FILES or None, user=request.user)
-    if request.method == "POST" and form.is_valid():
-        listing = form.save(seller=request.user)
-        messages.success(request, "Your listing is live.")
-        if sync_cod_fee(listing):
-            messages.info(request, "One more step: pay the listing fee to switch on Pay on Delivery. Until then it sells prepaid.")
-            return redirect("listing_fee_pay", pk=listing.pk)
-        return redirect(listing)
-    return render(request, "market/listing_form.html", {
-        "form": form, "listing": None, **_limits(),
-        "is_super_vendor": AccountSecurity.user_is_super_vendor(request.user),
-    })
-
-
-@login_required
-def upgrade_to_business(request):
-    sec = request.user.security
-    if request.method == "POST":
-        business_name = request.POST.get("business_name", "").strip()
-        reg_number = request.POST.get("business_reg_number", "").strip()
-
-        if not business_name or not reg_number:
-            messages.error(request, "Both Business Name and Registration Number are required.")
-        else:
-            sec.business_name = business_name
-            sec.business_reg_number = reg_number
-            sec.business_status = AccountSecurity.BusinessStatus.PENDING
-            sec.save(update_fields=["business_name", "business_reg_number", "business_status"])
-            messages.success(request, "Your business details have been submitted for review. You can continue listing.")
-            return redirect("my_listings")
-
-    return render(request, "market/upgrade_to_business.html", {"sec": sec})
-
-
-@login_required
-def edit_listing(request, pk):
-    # THE WALL: Block editing if limit reached
-    if hasattr(request.user, "security") and request.user.security.business_status == AccountSecurity.BusinessStatus.REQUIRES_BUSINESS:
-        messages.error(request, "You have reached the limit for individual sellers. Please register as a business to manage your listings.")
-        return redirect("upgrade_to_business")
-
-    listing = get_object_or_404(Listing, pk=pk, seller=request.user)
-    if listing.status != Listing.Status.ACTIVE:
-        messages.error(request, "Sold or ended listings can't be edited.")
-        return redirect(listing)
-    form = ListingForm(request.POST or None, request.FILES or None, instance=listing, user=request.user)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "Listing updated.")
-        if sync_cod_fee(listing):
-            messages.info(request, "Pay on Delivery needs a listing fee for this item's value before it switches on.")
-            return redirect("listing_fee_pay", pk=listing.pk)
-        return redirect(listing)
-    return render(request, "market/listing_form.html", {
-        "form": form, "listing": listing, **_limits(),
-        "is_super_vendor": AccountSecurity.user_is_super_vendor(request.user),
-    })
-
-
-@login_required
-def delete_listing(request, pk):
-    listing = get_object_or_404(Listing, pk=pk, seller=request.user)
-    if listing.bids.exists() or listing.orders.exists():
-        messages.error(request, "Listings with bids or sales can't be deleted.")
-        return redirect(listing)
-    if request.method == "POST":
-        listing.delete()
-        messages.success(request, "Listing deleted.")
-        return redirect("my_listings")
-    return render(request, "market/listing_confirm_delete.html", {"listing": listing})
-
-
-@login_required
-def my_listings(request):
-    items = _listings().filter(seller=request.user).annotate(num_views=Count("views", distinct=True))
-    return render(request, "market/my_listings.html", {"items": items})
-
-
-# ---- Buying, bidding and watching ------------------------------------------
-
-@login_required
-@require_POST
-def place_bid(request, pk):
-    form = BidForm(request.POST)
-    if limited(request, "bid", 30, 60, ident=request.user.pk):
-        messages.error(request, "You're bidding too fast. Wait a moment and try again.")
-        return redirect("listing_detail", pk=pk)
-    with transaction.atomic():
-        listing = get_object_or_404(Listing.objects.select_for_update(), pk=pk, listing_type=Listing.Type.AUCTION)
-        error = None
-        if listing.seller_id == request.user.id:
-            error = "You can't bid on your own listing."
-        elif not listing.is_open:
-            error = "This auction has ended."
-        elif not form.is_valid():
-            error = "Enter a valid bid amount."
-        elif form.cleaned_data["amount"] < listing.min_next_bid:
-            error = f"Your bid must be at least KES {listing.min_next_bid:,.0f}."
-        if error:
-            messages.error(request, error)
-        else:
-            amount = form.cleaned_data["amount"]
-            Bid.objects.create(listing=listing, bidder=request.user, amount=amount)
-            listing.price = amount
-            listing.save(update_fields=["price", "updated_at"])
-            messages.success(request, f"You're the highest bidder at KES {amount:,.0f}.")
-    return redirect("listing_detail", pk=pk)
-
-
-@login_required
-@require_POST
-def toggle_watch(request, pk):
-    listing = get_object_or_404(Listing, pk=pk)
-    watch, created = Watch.objects.get_or_create(user=request.user, listing=listing)
-    if not created:
-        watch.delete()
-    nxt = request.POST.get("next", "")
-    if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
-        return redirect(nxt)
-    return redirect(listing)
-
-
-@login_required
-def watchlist(request):
-    ids = Watch.objects.filter(user=request.user).values_list("listing_id", flat=True)
-    return render(request, "market/watchlist.html", {"items": _listings().filter(pk__in=ids)})
-
-
-# ---- Orders, ratings and vendor profiles -----------------------------------
-
-@login_required
-def my_orders(request):
-    orders = Order.objects.filter(buyer=request.user).select_related("listing", "seller", "review", "payment")
-    return render(request, "market/my_orders.html", {"orders": orders})
-
-
-@login_required
-def review_create(request, pk):
-    order = get_object_or_404(Order.objects.select_related("listing", "seller"), pk=pk, buyer=request.user)
-    if order.status != Order.Status.COMPLETED:
-        messages.info(request, "You can rate an order once your payment has been confirmed.")
-        return redirect("my_orders")
-    if Review.objects.filter(order=order).exists():
-        messages.info(request, "You've already rated this order.")
-        return redirect(order.listing)
-    form = ReviewForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        review = form.save(commit=False)
-        review.order, review.listing, review.seller, review.reviewer = order, order.listing, order.seller, request.user
-        review.save()
-        messages.success(request, "Thanks, your rating has been posted.")
-        return redirect(order.listing)
-    return render(request, "market/review_form.html", {"form": form, "order": order})
-
-
-def seller_profile(request, username):
-    seller = get_object_or_404(get_user_model(), username=username)
-    return render(request, "market/seller_profile.html", {
-        "seller": seller,
-        "rating": Review.objects.filter(seller=seller).aggregate(avg=Avg("seller_rating"), n=Count("id")),
-        "sales_count": Order.objects.filter(seller=seller).count(),
-        "items": _listings().active().filter(seller=seller)[:12],
-        "reviews": Review.objects.filter(seller=seller).select_related("reviewer", "listing")[:10],
-    })
