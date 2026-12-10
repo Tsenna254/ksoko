@@ -196,7 +196,14 @@
         </div>
       </section>
 
-      <div style="height: 80px;"></div> <!-- Spacer for sticky footer -->
+      <!-- NEW: Form Actions (Replacing the sticky footer) -->
+      <div class="form-actions" style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 10px; padding-bottom: 40px;">
+        <a href="{% if listing %}{{ listing.get_absolute_url }}{% else %}{% url 'home' %}{% endif %}" class="btn-cancel" style="padding: 12px 24px;">Cancel</a>
+        <button type="submit" form="sell-form" class="btn-save" style="font-size: 16px; padding: 12px 32px;">
+            {% if listing %}Save changes{% else %}Add listing{% endif %}
+        </button>
+      </div>
+
     </form>
   </div>
 
@@ -230,17 +237,6 @@
       </ul>
     </div>
   </aside>
-
-  <!-- Sticky Footer -->
-  <div class="edit-footer">
-    <div class="footer-left">
-      <span class="unsaved-text">Unsaved changes</span>
-    </div>
-    <div class="footer-right">
-      <a href="{% if listing %}{{ listing.get_absolute_url }}{% else %}{% url 'home' %}{% endif %}" class="btn-cancel">Cancel</a>
-      <button type="submit" form="sell-form" class="btn-save">Save changes</button>
-    </div>
-  </div>
 
 </div>
 {% endblock %}
@@ -288,10 +284,8 @@
     var keep=document.querySelector("#current .ph:not(:has(input:checked)) img");
     var src=photos.length?photos[0].url:(keep?keep.src:"");
 
-    // Update Preview Image
     $("pimg").innerHTML = src ? '<img src="'+src+'" alt="Cover photo">' : '<svg viewBox="0 0 24 24" width="64" height="64" stroke="#ccc" stroke-width="1" fill="none"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>';
 
-    // Add condition badge
     var cond = $("id_condition");
     if(cond && cond.selectedIndex > 0) {
         var badge = document.createElement("span");
@@ -303,7 +297,6 @@
     $("pt").textContent = $("id_title").value.trim() || "Your title";
     $("pp").textContent = kes(price);
 
-    // Update Tags
     var tagsHtml = "";
     document.querySelectorAll(".paramrow:not([hidden]) input, .paramrow:not([hidden]) select").forEach(function(el){
         if(el.value && el.name.startsWith("param_")) {
@@ -343,7 +336,6 @@
   document.querySelectorAll("input[name=listing_type]").forEach(function(r){r.addEventListener("change",syncType)});
   ["id_title","id_category","id_condition","id_description","id_price","id_original_price","id_delivery_fee","id_duration","id_quantity","id_allow_cod"].forEach(function(i){var el=$(i);if(el)el.addEventListener("input",preview)});
 
-  // PARAM MAP & FILTERING LOGIC
   var pmap=JSON.parse(document.getElementById("param-map").textContent);
   var omap=JSON.parse(document.getElementById("option-map").textContent);
   var otext=JSON.parse(document.getElementById("option-text").textContent);
@@ -381,7 +373,6 @@
   catSel.addEventListener("change",syncParams);
   syncParams();syncType();
 
-  // Category picker logic (two dropdowns)
   fetch("{% url 'category_tree' %}",{credentials:"same-origin",headers:{"Accept":"application/json"}})
     .then(function(r){if(!r.ok)throw new Error("bad response");return r.json()})
     .then(buildPicker)
@@ -427,7 +418,6 @@
     catSel.parentNode.insertBefore(wrap,catSel);
   }
 
-  // Handle validation
   $("sell-form").addEventListener("submit",function(e){
     var ok=true,first=null;
     function bad(n,msg){setErr(n,msg);if(msg){ok=false;if(!first)first=n}}
