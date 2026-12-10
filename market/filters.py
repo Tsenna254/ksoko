@@ -9,7 +9,7 @@ URL names:  min_price max_price cond type free_delivery cod on_sale rating (1 to
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
-from django.db.models import Case, DecimalField, F, OuterRef, Subquery, Sum, Value, When
+from django.db.models import Case, DecimalField, F, OuterRef, Subquery, Sum, Value, When, Q
 from django.db.models.functions import Coalesce
 
 from .models import Category, FilterParameter, Listing, ListingFee, ListingAttribute, FilterOption
@@ -178,18 +178,14 @@ def toolbar(request, current, specs):
         
         # Filter the options to only those available in this category
         if p.kind == FilterParameter.Kind.CHOICE:
-            # Create a list of valid IDs that includes the current category and its parent
             valid_categories = current.family_ids() if current else []
             if current and current.parent_id:
                 valid_categories.append(current.parent_id)
-                
-            param_options = []
-            for o in p.options.all():
-                has_cats = o.categories.all()
-                # Option is valid if it has no categories assigned, or overlaps with the valid categories
-                if not has_cats or any(c.pk in valid_categories for c in has_cats):
-                    if o.pk in available_option_ids:
-                        param_options.append(o)
+
+            param_options = p.options.filter(
+                Q(pk__in=available_option_ids) &
+                (Q(categories__isnull=True) | Q(categories__in=valid_categories))
+            ).distinct()
         else:
             param_options = p.options.all()
 

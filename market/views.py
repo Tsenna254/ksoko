@@ -71,6 +71,7 @@ def listing_list(request):
     if current:
         brand_param = FilterParameter.objects.filter(name__iexact="Brand").first()
         if brand_param:
+            # 1. Find all brands that have ACTIVE listings in this specific category
             active_listings = Listing.objects.filter(
                 status=Listing.Status.ACTIVE,
                 category__in=current.family_ids()
@@ -81,6 +82,7 @@ def listing_list(request):
                 option__isnull=False
             ).values_list('option_id', flat=True)
             
+            # 2. Also ensure the brand is either assigned to this category in admin, or unassigned (global)
             valid_ids = current.family_ids()
             if current.parent_id:
                 valid_ids.append(current.parent_id)
@@ -89,7 +91,7 @@ def listing_list(request):
                 pk__in=brand_option_ids,
                 parameter=brand_param
             ).filter(
-                Q(categories__in=valid_ids) | Q(categories__isnull=True)
+                Q(categories__isnull=True) | Q(categories__in=valid_ids)
             ).distinct().order_by('value')
     # ----------------------------------------
 
@@ -137,7 +139,6 @@ def listing_detail(request, pk):
 
 @login_required
 def create_listing(request):
-    # THE WALL: Block listing creation if limit reached
     sec = getattr(request.user, "security", None)
     if sec and sec.business_status == AccountSecurity.BusinessStatus.REQUIRES_BUSINESS:
         messages.error(request, "You have reached the limit for individual sellers. You must register as a business to list more items.")
@@ -179,7 +180,6 @@ def upgrade_to_business(request):
 
 @login_required
 def edit_listing(request, pk):
-    # THE WALL: Block editing if limit reached
     sec = getattr(request.user, "security", None)
     if sec and sec.business_status == AccountSecurity.BusinessStatus.REQUIRES_BUSINESS:
         messages.error(request, "You have reached the limit for individual sellers. Please register as a business to manage your listings.")
