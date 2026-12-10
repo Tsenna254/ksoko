@@ -105,7 +105,8 @@ footer{margin-top:56px;padding:36px 0;border-top:1px solid var(--line);backgroun
 .pv{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
 .pv .lab{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px}
 .pimg{aspect-ratio:1;border-radius:14px;background:var(--tile);overflow:hidden;display:grid;place-items:center;color:var(--muted);text-align:center;font-size:14px;padding:10px}.pimg img{width:100%;height:100%;object-fit:cover}
-.pv h3{font:500 16px/1.35 "Plus Jakarta Sans",sans-serif;letter-spacing:0;margin:10px 0 2px;word-break:break-word}
+.pv h3 {font: 500 16px/1.35 "Plus Jakarta Sans", sans-serif;letter-spacing: 0;margin: 10px 0 2px;overflow-wrap: anywhere; /* Forces long strings like WIFI,QUAD to wrap */word-wrap: break-word;}
+.pvtxt {display: flex;flex-direction: column;gap: 2px;overflow: hidden; /* Stops anything from spilling out of the box */}
 .pm{color:var(--muted);font-size:13px;display:block}.pp{font:800 22px "Plus Jakarta Sans",system-ui,sans-serif;display:block}.pp s{font:400 14px "Plus Jakarta Sans";color:var(--muted);margin-left:6px}
 .tips{background:var(--tile);border-radius:18px;padding:18px}.tips h3{font-size:18px;margin-bottom:8px}.tips ul{margin:0;padding-left:18px;display:grid;gap:6px}
 @media(max-width:900px){.sellpage{grid-template-columns:1fr}.saside{position:static;order:-1}}
