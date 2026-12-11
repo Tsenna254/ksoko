@@ -1,21 +1,88 @@
-{% extends "base.html" %}{% load humanize %}
-{% block title %}My orders{% endblock %}
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}My Orders - Ksoko{% endblock %}
+
 {% block content %}
-<div class="hd" style="margin-top:28px"><h2>My orders</h2></div>
-{% if orders %}
-<div class="tablewrap"><table>
-  <thead><tr><th>Order</th><th>Item</th><th>Seller</th><th>Total</th><th>Date</th><th>Status</th><th>Chat</th><th>Rating</th></tr></thead>
-  <tbody>{% for o in orders %}
-  <tr>
-    <td>#{{ o.pk }}</td>
-    <td><a href="{{ o.listing.get_absolute_url }}">{{ o.title }}</a>{% if o.quantity > 1 %} × {{ o.quantity }}{% endif %}</td>
-    <td><a href="{% url 'seller_profile' o.seller.username %}">{{ o.seller.username }}</a></td>
-    <td>KES {{ o.total|floatformat:0|intcomma }}</td>
-    <td>{{ o.created_at|date:"j M Y" }}</td>
-    <td>{{ o.get_status_display }}{% if o.payment %}<br><a class="meta" href="{% url 'payment_detail' o.payment.reference %}">{{ o.payment.reference }}</a>{% elif o.status == "unpaid" %}<br><a href="{% url 'cart' %}">Pay now</a>{% endif %}</td>
-    <td>{% if o.chat_available %}<a href="{% url 'order_chat' o.pk %}">Chat</a>{% else %}-{% endif %}</td>
-    <td>{% if o.status == "completed" %}{% if o.review %}Rated{% else %}<a href="{% url 'review_create' o.pk %}">Rate now</a>{% endif %}{% else %}-{% endif %}</td>
-  </tr>{% endfor %}</tbody>
-</table></div>
-{% else %}<p class="empty">No orders yet. <a href="{% url 'listing_list' %}">Browse listings.</a></p>{% endif %}
+<div class="wrap" style="margin-top: 40px; margin-bottom: 60px;">
+    <h1 style="font-size: 32px; font-weight: 800; margin-bottom: 24px;">My Orders</h1>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="msg {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="grid" style="grid-template-columns: 1fr; gap: 16px;">
+        {% for order in orders %}
+        <div class="scard" style="display: flex; gap: 20px; align-items: center; padding: 20px; border-radius: 16px;">
+            
+            <div style="width: 100px; height: 100px; background: var(--tile); border-radius: 12px; overflow: hidden; flex: none;">
+                {% if order.listing.cover %}
+                    <img src="{{ order.listing.cover.image.url }}" alt="{{ order.title }}" style="width: 100%; height: 100%; object-fit: cover;">
+                {% else %}
+                    <div style="width: 100%; height: 100%; display: grid; place-items: center; font-weight: bold; color: var(--green);">{{ order.title|first }}</div>
+                {% endif %}
+            </div>
+
+            <div style="flex: 1;">
+                <div style="font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px;">Order #{{ order.pk }} · {{ order.created_at|date:"M d, Y" }}</div>
+                <h3 style="font-size: 18px; margin-bottom: 4px;">
+                    <a href="{{ order.listing.get_absolute_url }}" style="text-decoration: none; color: var(--ink);">{{ order.title }}</a>
+                </h3>
+                <div style="font-size: 14px; color: var(--muted);">
+                    Seller: <strong>{{ order.seller.username }}</strong> | Total: <strong>KES {{ order.total|intcomma }}</strong>
+                </div>
+                
+                <div style="margin-top: 12px; font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center;">
+                    Status: 
+                    {% if order.status == 'unpaid' %}
+                        <span class="pill failed">Awaiting Payment</span>
+                    {% elif order.status == 'processing' %}
+                        <span class="pill pending">Processing (Seller preparing item)</span>
+                    {% elif order.status == 'shipped' %}
+                        <span class="pill cod_pending">Shipped (On the way)</span>
+                    {% elif order.status == 'awaiting_buyer' %}
+                        <span class="pill paid">Delivered - Please Confirm</span>
+                    {% elif order.status == 'completed' %}
+                        <span class="pill confirmed">Completed</span>
+                    {% elif order.status == 'cancelled' %}
+                        <span class="pill rejected">Cancelled</span>
+                    {% else %}
+                        <span class="pill">{{ order.get_status_display }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div style="flex: none; text-align: right; display: flex; flex-direction: column; gap: 8px;">
+                
+                {% if order.status == 'shipped' or order.status == 'awaiting_buyer' %}
+                    {% if not order.buyer_confirmed_delivery %}
+                        <form method="post" action="{% url 'confirm_order_delivery' order.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="solid" style="padding: 8px 20px; font-size: 14px;">Confirm Received</button>
+                        </form>
+                    {% else %}
+                        <span style="color: var(--green); font-weight: 600; font-size: 14px;">✔ You confirmed receipt</span>
+                    {% endif %}
+                {% elif order.status == 'completed' %}
+                    <a href="{% url 'listing_detail' order.listing.pk %}" class="ghost" style="padding: 8px 20px; font-size: 14px;">Buy Again</a>
+                    {% if not order.review %}
+                        <a href="{% url 'review_create' order.pk %}" class="solid" style="padding: 8px 20px; font-size: 14px;">Leave Review</a>
+                    {% endif %}
+                {% elif order.status == 'unpaid' %}
+                    <a href="{% url 'payment_detail' order.payment.reference %}" class="solid" style="padding: 8px 20px; font-size: 14px;">Pay Now</a>
+                {% endif %}
+
+                <a href="{% url 'order_chat' order.pk %}" class="ghost" style="padding: 8px 20px; font-size: 14px;">Chat with Seller</a>
+            </div>
+        </div>
+        {% empty %}
+        <div class="scard" style="text-align: center; padding: 40px;">
+            <h2 style="font-size: 20px; margin-bottom: 8px;">No orders yet</h2>
+            <p style="color: var(--muted); margin-bottom: 20px;">You haven't made any purchases on Ksoko.</p>
+            <a href="{% url 'listing_list' %}" class="solid">Start Shopping</a>
+        </div>
+        {% endfor %}
+    </div>
+</div>
 {% endblock %}

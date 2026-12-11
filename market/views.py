@@ -71,7 +71,6 @@ def listing_list(request):
     if current:
         brand_param = FilterParameter.objects.filter(name__iexact="Brand").first()
         if brand_param:
-            # 1. Find all brands that have ACTIVE listings in this specific category
             active_listings = Listing.objects.filter(
                 status=Listing.Status.ACTIVE,
                 category__in=current.family_ids()
@@ -82,7 +81,6 @@ def listing_list(request):
                 option__isnull=False
             ).values_list('option_id', flat=True)
             
-            # 2. Also ensure the brand is either assigned to this category in admin, or unassigned (global)
             valid_ids = current.family_ids()
             if current.parent_id:
                 valid_ids.append(current.parent_id)
@@ -164,7 +162,7 @@ def upgrade_to_business(request):
     if request.method == "POST":
         business_name = request.POST.get("business_name", "").strip()
         reg_number = request.POST.get("business_reg_number", "").strip()
-
+        
         if not business_name or not reg_number:
             messages.error(request, "Both Business Name and Registration Number are required.")
         else:
@@ -278,6 +276,38 @@ def watchlist(request):
 def my_orders(request):
     orders = Order.objects.filter(buyer=request.user).select_related("listing", "seller", "review", "payment")
     return render(request, "market/my_orders.html", {"orders": orders})
+
+
+@login_required
+@require_POST
+def mark_order_shipped(request, pk):
+    order = get_object_or_404(Order, pk=pk, seller=request.user)
+    if order.mark_shipped():
+        messages.success(request, f"Order #{order.id} marked as Shipped.")
+    else:
+        messages.error(request, "This order cannot be shipped right now.")
+    
+    return redirect(request.META.get('HTTP_REFERER', 'seller_sales'))
+
+
+@login_required
+@require_POST
+def confirm_order_delivery(request, pk):
+    order = get_object_or_404(Order, pk=pk)
+    
+    if request.user == order.buyer:
+        is_completed = order.confirm_delivery('buyer')
+        messages.success(request, "You confirmed delivery." if not is_completed else "Delivery confirmed! Order is now complete.")
+    elif request.user == order.seller:
+        is_completed = order.confirm_delivery('seller')
+        messages.success(request, "You confirmed delivery." if not is_completed else "Delivery confirmed! Order is now complete.")
+    else:
+        messages.error(request, "You are not authorized to confirm this order.")
+        return redirect("home")
+
+    if request.user == order.seller:
+        return redirect("seller_sales")
+    return redirect("my_orders")
 
 
 @login_required

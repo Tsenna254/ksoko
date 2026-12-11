@@ -8,7 +8,7 @@ from django.db import models, transaction
 from django.core.exceptions import ValidationError
 from django.db.models import Avg, Count, F, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
@@ -257,6 +257,9 @@ class Order(models.Model):
     class Status(models.TextChoices):
         UNPAID = "unpaid", "Awaiting payment"
         PENDING = "pending", "Payment pending confirmation"
+        PROCESSING = "processing", "Processing / To Ship"
+        SHIPPED = "shipped", "Shipped"
+        AWAITING_BUYER = "awaiting_buyer", "Delivered - Awaiting Buyer Confirmation"
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
 
@@ -265,7 +268,7 @@ class Order(models.Model):
     seller = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="sales")
     title = models.CharField(max_length=120)
     source = models.CharField(max_length=10, choices=Source.choices, default=Source.BUY)
-    status = models.CharField(max_length=10, choices=Status.choices, default=Status.UNPAID, db_index=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.UNPAID, db_index=True)
     payment = models.ForeignKey("Payment", null=True, blank=True, on_delete=models.PROTECT, related_name="orders")
     quantity = models.PositiveIntegerField(default=1)
     completed_at = models.DateTimeField(null=True, blank=True, db_index=True)
@@ -273,6 +276,13 @@ class Order(models.Model):
     delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=12, decimal_places=2)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    
+    # NEW TRACKING FIELDS
+    shipped_at = models.DateTimeField(null=True, blank=True)
+    buyer_confirmed_delivery = models.BooleanField(default=False)
+    buyer_confirmed_at = models.DateTimeField(null=True, blank=True)
+    seller_confirmed_delivery = models.BooleanField(default=False)
+    seller_confirmed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -281,23 +291,48 @@ class Order(models.Model):
         self.total = self.amount + self.delivery_fee
         if not self.title:
             self.title = self.listing.title
-
-        # Track old status to trigger business limits if changed manually
-        old_status = None
-        if self.pk:
-            old_status = Order.objects.filter(pk=self.pk).values_list('status', flat=True).first()
-
         super().save(*args, **kwargs)
-
-        # Trigger business evaluation if status changed to COMPLETED or away from COMPLETED
-        if hasattr(self.seller, "security"):
-            if self.status == self.Status.COMPLETED and old_status != self.Status.COMPLETED:
-                self.seller.security.evaluate_business_status()
-            elif old_status == self.Status.COMPLETED and self.status != self.Status.COMPLETED:
-                self.seller.security.evaluate_business_status()
 
     def __str__(self):
         return f"Order #{self.pk}: {self.title}"
+    
+    def mark_shipped(self):
+        if self.status in [self.Status.PROCESSING, self.Status.PENDING, self.Status.UNPAID]:
+            self.status = self.Status.SHIPPED
+            self.shipped_at = timezone.now()
+            self.save(update_fields=["status", "shipped_at"])
+            return True
+        return False
+
+    @transaction.atomic
+    def confirm_delivery(self, role):
+        """Role can be 'seller' or 'buyer'."""
+        now = timezone.now()
+        if role == 'seller':
+            self.seller_confirmed_delivery = True
+            self.seller_confirmed_at = now
+        elif role == 'buyer':
+            self.buyer_confirmed_delivery = True
+            self.buyer_confirmed_at = now
+        
+        # If both have confirmed, mark as COMPLETED
+        if self.buyer_confirmed_delivery and self.seller_confirmed_delivery:
+            self.status = self.Status.COMPLETED
+            self.completed_at = now
+            
+            # Trigger business limit evaluation
+            if hasattr(self.seller, "security"):
+                self.seller.security.evaluate_business_status()
+        else:
+            # If only one confirms, it's awaiting the other
+            self.status = self.Status.AWAITING_BUYER
+            
+        self.save(update_fields=[
+            "status", "completed_at", 
+            "buyer_confirmed_delivery", "buyer_confirmed_at", 
+            "seller_confirmed_delivery", "seller_confirmed_at"
+        ])
+        return self.status == self.Status.COMPLETED
 
     @property
     def chat_available(self):
@@ -494,12 +529,12 @@ class Payment(models.Model):
         self.status = self.Status.CONFIRMED
         self.confirmed_at, self.confirmed_by = now, staff
         self.save(update_fields=["status", "confirmed_at", "confirmed_by", "note"])
-        self.orders.update(status=Order.Status.COMPLETED, completed_at=now)
+        
+        # --- CHANGED: Set to PROCESSING instead of COMPLETED ---
+        self.orders.update(status=Order.Status.PROCESSING)
+        # -------------------------------------------------------
+        
         self.listing_fees.update(status="paid", paid_at=now)
-
-        for order in self.orders.all():
-            if hasattr(order.seller, "security"):
-                order.seller.security.evaluate_business_status()
         return True
 
     @transaction.atomic
@@ -513,10 +548,10 @@ class Payment(models.Model):
             else:
                 order.status = Order.Status.CANCELLED
                 order.save(update_fields=["status"])
-
+                
                 if hasattr(order.seller, "security"):
                     order.seller.security.evaluate_business_status()
-
+                
                 listing = Listing.objects.select_for_update().get(pk=order.listing_id)
                 listing.quantity += order.quantity
                 if listing.status == Listing.Status.SOLD:
@@ -985,3 +1020,9 @@ class ListingAttribute(models.Model):
 
     def __str__(self):
         return f"{self.parameter.name}: {self.display_value}"
+
+
+@receiver(post_save, sender=settings.AUTH_USER_MODEL)
+def create_user_security(sender, instance, created, **kwargs):
+    if created:
+        AccountSecurity.objects.get_or_create(user=instance)

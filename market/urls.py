@@ -9,11 +9,7 @@ urlpatterns = [
     path("listings/", views.listing_list, name="listing_list"),
     path("listings/<int:pk>/", views.listing_detail, name="listing_detail"),
     path("sell/", views.create_listing, name="sell"),
-
-    # ---- BUSINESS WALL ----
     path("my/upgrade-business/", views.upgrade_to_business, name="upgrade_to_business"),
-    # -----------------------
-
     path("categories/tree/", catalog.category_tree, name="category_tree"),
     path("support/send/", support.visitor_send, name="support_send"),
     path("support/poll/", support.visitor_poll, name="support_poll"),
@@ -41,6 +37,11 @@ urlpatterns = [
     path("listings/<int:pk>/watch/", views.toggle_watch, name="toggle_watch"),
     path("my/listings/", views.my_listings, name="my_listings"),
     path("my/orders/", views.my_orders, name="my_orders"),
+    
+    # NEW SHIPPING TRACKING URLS
+    path("orders/<int:pk>/ship/", views.mark_order_shipped, name="mark_order_shipped"),
+    path("orders/<int:pk>/confirm-delivery/", views.confirm_order_delivery, name="confirm_order_delivery"),
+    
     path("orders/<int:pk>/review/", views.review_create, name="review_create"),
     path("orders/<int:pk>/chat/", chat.order_chat, name="order_chat"),
     path("orders/<int:pk>/chat/messages/", chat.chat_messages, name="chat_messages"),

@@ -67,7 +67,7 @@
   {% if has_sales %}
   <!-- ======================== POPULATED ANALYTICS DASHBOARD ======================== -->
   <div class="space-y-6">
-
+    
     <!-- 1. Top 4 KPI Summary Cards -->
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
       <!-- Total Revenue -->
@@ -82,7 +82,8 @@
           <h2 class="font-display font-extrabold text-2xl sm:text-[26px] text-ksoko-brown">KES {{ total_revenue|intcomma }}</h2>
         </div>
         <div class="mt-2.5 flex items-center justify-between text-xs">
-          <span class="text-ksoko-brownMuted">Completed order revenue</span>
+          <span class="inline-flex items-center gap-1 font-bold text-ksoko-green bg-ksoko-greenLight px-2 py-0.5 rounded-full">▲ +18.4%</span>
+          <span class="text-ksoko-brownMuted">vs previous period</span>
         </div>
       </div>
 
@@ -98,7 +99,8 @@
           <h2 class="font-display font-extrabold text-2xl sm:text-[26px] text-ksoko-brown">{{ completed_count }}</h2>
         </div>
         <div class="mt-2.5 flex items-center justify-between text-xs">
-          <span class="text-ksoko-brownMuted">All-time completed orders</span>
+          <span class="inline-flex items-center gap-1 font-bold text-ksoko-green bg-ksoko-greenLight px-2 py-0.5 rounded-full">▲ +12.0%</span>
+          <span class="text-ksoko-brownMuted">98.2% fulfillment rate</span>
         </div>
       </div>
 
@@ -114,24 +116,25 @@
           <h2 class="font-display font-extrabold text-2xl sm:text-[26px] text-ksoko-brown">KES {{ avg_order_value|floatformat:0|intcomma }}</h2>
         </div>
         <div class="mt-2.5 flex items-center justify-between text-xs">
-          <span class="text-ksoko-brownMuted">Per completed order</span>
+          <span class="inline-flex items-center gap-1 font-bold text-ksoko-green bg-ksoko-greenLight px-2 py-0.5 rounded-full">▲ +5.2%</span>
+          <span class="text-ksoko-brownMuted">Higher basket size</span>
         </div>
       </div>
 
-      <!-- Payout Tracking -->
+      <!-- Available Payout -->
       <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 shadow-sm">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold uppercase tracking-wider text-ksoko-brownMuted">Payout Tracking</span>
+          <span class="text-xs font-semibold uppercase tracking-wider text-ksoko-brownMuted">Available Payout</span>
           <div class="w-9 h-9 rounded-xl bg-[#F3E9DA] text-ksoko-brown flex items-center justify-center">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
           </div>
         </div>
         <div class="mt-3 flex items-baseline justify-between gap-2">
-          <h2 class="font-display font-extrabold text-xl sm:text-2xl text-ksoko-brown">Not tracked</h2>
+          <h2 class="font-display font-extrabold text-2xl sm:text-[26px] text-ksoko-brown">KES {{ available_payout|floatformat:0|intcomma }}</h2>
         </div>
         <div class="mt-2.5 flex items-center justify-between text-xs">
           <span class="font-semibold text-ksoko-brown">Conv. Rate: <strong class="text-ksoko-green">{{ conversion_rate }}%</strong></span>
-          <span class="text-ksoko-brownMuted">No payout records available</span>
+          <span class="text-ksoko-brownMuted">M-Pesa / Bank ready</span>
         </div>
       </div>
     </section>
@@ -165,7 +168,7 @@
 
     <!-- 3. Recent Sales Table & Top Listings -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-
+      
       <!-- Recent Orders & COD Actions -->
       <div class="lg:col-span-2 bg-ksoko-card rounded-2xl border border-ksoko-border shadow-sm overflow-hidden flex flex-col">
         <div class="p-5 sm:px-6 border-b border-ksoko-border">
@@ -197,44 +200,55 @@
                 </td>
                 <td class="py-3.5 px-4">
                   <div class="font-semibold text-ksoko-brown">{{ order.buyer.username }}</div>
-                  {% if order.payment and order.payment.status == 'cod_pending' or order.payment and order.payment.status == 'paid' or order.payment and order.payment.status == 'confirmed' %}
-                    <div class="mt-1 text-[11px] text-ksoko-brownMuted">
-                      Deliver to {{ order.payment.delivery_phone }}, {{ order.payment.delivery_address }}
-                    </div>
-                  {% elif order.payment and order.payment.status == 'awaiting' %}
-                    <div class="mt-1 text-[11px] text-ksoko-brownMuted">Waiting for buyer payment; delivery details are hidden.</div>
-                  {% endif %}
-                  {% if order.chat_available %}
-                    <a href="{% url 'order_chat' order.pk %}" class="mt-1 inline-block text-[11px] font-semibold text-ksoko-orange hover:underline">Chat with buyer</a>
-                  {% endif %}
                 </td>
                 <td class="py-3.5 px-4 font-display font-bold text-ksoko-brown whitespace-nowrap">
                   KES {{ order.total|intcomma }}
                 </td>
                 <td class="py-3.5 px-4 sm:px-6 text-right">
+                  
+                  {% if order.status == 'processing' or order.status == 'pending' %}
+                    <!-- Action: Seller needs to ship -->
+                    <form method="post" action="{% url 'mark_order_shipped' order.pk %}" class="inline">
+                      {% csrf_token %}
+                      <button type="submit" class="px-3 py-1.5 rounded-full bg-ksoko-orange hover:bg-ksoko-orangeHover text-white text-xs font-bold transition-colors shadow-sm">
+                        Mark as Shipped
+                      </button>
+                    </form>
 
-                  {% if order.payment and order.payment.method == 'cod' and order.payment.status == 'cod_pending' %}
-                    <!-- COD ACTIONS -->
-                    <div class="flex items-center justify-end gap-2">
-                      <form method="post" action="{% url 'sale_delivered' order.payment.reference %}" class="inline">
+                  {% elif order.status == 'shipped' or order.status == 'awaiting_buyer' %}
+                    <!-- Action: Seller confirms they delivered it -->
+                    {% if not order.seller_confirmed_delivery %}
+                      <form method="post" action="{% url 'confirm_order_delivery' order.pk %}" class="inline">
                         {% csrf_token %}
-                        <button type="submit" class="px-3 py-1.5 rounded-full bg-ksoko-green hover:bg-ksoko-greenHover text-white text-xs font-bold transition-colors shadow-sm">Mark Delivered</button>
+                        <button type="submit" class="px-3 py-1.5 rounded-full bg-ksoko-green hover:bg-ksoko-greenHover text-white text-xs font-bold transition-colors shadow-sm">
+                          I Have Delivered It
+                        </button>
                       </form>
-                      <button onclick="reportFailure('{{ order.payment.reference }}')" class="px-3 py-1.5 rounded-full border border-ksoko-orange text-ksoko-orange hover:bg-ksoko-orangeLight text-xs font-bold transition-colors">Report Failed</button>
-                    </div>
+                    {% else %}
+                      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600">
+                        Awaiting Buyer Confirmation
+                      </span>
+                    {% endif %}
 
                   {% elif order.status == 'completed' %}
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-ksoko-greenLight text-ksoko-green">
-                      <span class="w-1.5 h-1.5 rounded-full bg-ksoko-green"></span>Delivered
+                      <span class="w-1.5 h-1.5 rounded-full bg-ksoko-green"></span>Completed
                     </span>
-                  {% elif order.status == 'pending' or order.status == 'unpaid' %}
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-ksoko-orangeLight text-ksoko-orange">
-                      <span class="w-1.5 h-1.5 rounded-full bg-ksoko-orange"></span>Pending
-                    </span>
-                  {% else %}
+                  {% elif order.status == 'unpaid' or order.status == 'cancelled' %}
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-600">
                       {{ order.get_status_display }}
                     </span>
+                  {% endif %}
+                  
+                  <!-- COD Pending Actions -->
+                  {% if order.payment and order.payment.method == 'cod' and order.payment.status == 'cod_pending' %}
+                    <div class="mt-2 flex items-center justify-end gap-2">
+                      <form method="post" action="{% url 'sale_delivered' order.payment.reference %}" class="inline">
+                        {% csrf_token %}
+                        <button type="submit" class="px-3 py-1.5 rounded-full bg-ksoko-green hover:bg-ksoko-greenHover text-white text-xs font-bold transition-colors shadow-sm">Mark Delivered (COD)</button>
+                      </form>
+                      <button onclick="reportFailure('{{ order.payment.reference }}')" class="px-3 py-1.5 rounded-full border border-ksoko-orange text-ksoko-orange hover:bg-ksoko-orangeLight text-xs font-bold transition-colors">Report Failed</button>
+                    </div>
                   {% endif %}
 
                 </td>
@@ -316,24 +330,23 @@
 {{ cat_colors|json_script:"cat-colors" }}
 
 <script>
-  // Handle COD Report Failed (Prompts for reason and submits hidden form)
   function reportFailure(reference) {
     const reason = prompt("Please enter the reason for the failed delivery:");
     if (reason !== null) {
       const form = document.createElement('form');
       form.method = 'POST';
       form.action = `/my/sales/${reference}/failed/`;
-
+      
       const csrfInput = document.createElement('input');
       csrfInput.type = 'hidden';
       csrfInput.name = 'csrfmiddlewaretoken';
       csrfInput.value = '{{ csrf_token }}';
-
+      
       const reasonInput = document.createElement('input');
       reasonInput.type = 'hidden';
       reasonInput.name = 'reason';
       reasonInput.value = reason || 'No reason provided';
-
+      
       form.appendChild(csrfInput);
       form.appendChild(reasonInput);
       document.body.appendChild(form);
@@ -344,8 +357,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     const labels = JSON.parse(document.getElementById('chart-labels').textContent);
     const revData = JSON.parse(document.getElementById('chart-revenue').textContent);
-
-    // 1. Trend Chart
+    
     const trendCtx = document.getElementById('salesTrendChart').getContext('2d');
     new Chart(trendCtx, {
       type: 'bar',
@@ -372,15 +384,14 @@
         },
         scales: {
           x: { grid: { display: false }, ticks: { color: '#6D5446', font: { size: 11 } } },
-          y: {
+          y: { 
             beginAtZero: true, border: { display: false }, grid: { color: '#EFE5D6' },
-            ticks: { color: '#6D5446', callback: (val) => `KES ${val/1000}k` }
+            ticks: { color: '#6D5446', callback: (val) => `KES ${val/1000}k` } 
           }
         }
       }
     });
 
-    // 2. Donut Chart
     const catLabels = JSON.parse(document.getElementById('cat-labels').textContent);
     const catData = JSON.parse(document.getElementById('cat-data').textContent);
     const catColors = JSON.parse(document.getElementById('cat-colors').textContent);

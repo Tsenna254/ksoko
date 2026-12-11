@@ -105,6 +105,9 @@ def seller_sales(request):
     total_revenue = completed_orders.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
     completed_count = completed_orders.count()
     avg_order_value = (total_revenue / completed_count) if completed_count > 0 else Decimal("0.00")
+    
+    # RESTORED: Available Payout (90% of revenue)
+    available_payout = total_revenue * Decimal("0.90") 
 
     # Conversion Rate (Orders / Total Views on seller's listings)
     total_views = PageView.objects.filter(listing__seller=seller).count()
@@ -156,6 +159,7 @@ def seller_sales(request):
         "total_revenue": total_revenue,
         "completed_count": completed_count,
         "avg_order_value": avg_order_value,
+        "available_payout": available_payout, # <-- RESTORED
         "conversion_rate": round(conversion_rate, 1),
         "chart_labels": chart_labels,
         "chart_revenue_data": chart_revenue_data,
