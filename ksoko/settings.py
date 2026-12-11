@@ -1,6 +1,7 @@
 import os
 import re
 import urllib.parse
+import ssl
 from decimal import Decimal
 from pathlib import Path
 
@@ -309,3 +310,24 @@ LOGGING = {
     "loggers": {"django": {"handlers": ["console"], "level": "INFO", "propagate": False},
                 "market": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }
+
+# REDIS CONNECTION
+
+REDIS_URL = os.environ.get("REDIS_URL")
+
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "OPTIONS": {
+                # Aiven uses TLS (rediss://) and sometimes the CA cert isn't in the container.
+                # This ensures the connection succeeds while remaining encrypted.
+                "ssl_cert_reqs": ssl.CERT_REQUIRED,
+            },
+            "TIMEOUT": 300,
+        }
+    }
+else:
+    # Fallback for local development
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
