@@ -5,7 +5,9 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.db.models import Avg, Count, F, Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -338,3 +340,34 @@ def seller_profile(request, username):
         "items": _listings().active().filter(seller=seller)[:12],
         "reviews": Review.objects.filter(seller=seller).select_related("reviewer", "listing")[:10],
     })
+
+# market/views.py
+from django.http import JsonResponse
+from django.core.cache import cache
+
+def redis_test(request):
+    try:
+        # 1. Try to write to Redis
+        cache.set('redis_test_key', 'Ksoko Redis is working!', 60)
+        
+        # 2. Try to read from Redis
+        result = cache.get('redis_test_key')
+        
+        if result == 'Ksoko Redis is working!':
+            return JsonResponse({
+                "status": "success",
+                "message": "Redis is connected, verified, and working perfectly!",
+                "data": result
+            })
+        else:
+            return JsonResponse({
+                "status": "warning",
+                "message": "Redis connected, but could not read back the data. It might be using Local Memory instead of Redis.",
+            })
+            
+    except Exception as e:
+        return JsonResponse({
+            "status": "error",
+            "message": "Redis connection failed.",
+            "error_details": str(e)
+        })

@@ -76,4 +76,5 @@ urlpatterns = [
     path("accounts/verify/", accounts.verify, name="verify"),
     path("accounts/verify/resend/", accounts.resend, name="verify_resend"),
     path("accounts/logout/", LogoutView.as_view(), name="logout"),
+    path("redis-test/", views.redis_test, name="redis_test"),
 ]
