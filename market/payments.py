@@ -56,8 +56,11 @@ def create_payments(user, method, phone, delivery_phone, delivery_address):
     """
     is_cod = method == Payment.Method.COD
     items = list(CartItem.objects.filter(user=user))
-    locked = {l.pk: l for l in Listing.objects.select_for_update().filter(pk__in=[i.listing_id for i in items])}
-    unpaid = list(Order.objects.select_for_update().filter(buyer=user, status=Order.Status.UNPAID, payment__isnull=True))
+    
+    # SECURITY FIX: Added .order_by("pk") to prevent database deadlocks
+    locked = {l.pk: l for l in Listing.objects.select_for_update().filter(pk__in=[i.listing_id for i in items]).order_by("pk")}
+    unpaid = list(Order.objects.select_for_update().filter(buyer=user, status=Order.Status.UNPAID, payment__isnull=True).order_by("pk"))
+    
     if not items and not unpaid:
         raise CheckoutError("Your cart is empty.")
     if is_cod and unpaid:
@@ -66,11 +69,13 @@ def create_payments(user, method, phone, delivery_phone, delivery_address):
     orders = []
     for item in items:
         listing = locked[item.listing_id]
+        # SECURITY: Double-check stock AFTER acquiring the lock
         if (listing.listing_type != Listing.Type.BUY or not listing.is_open
                 or listing.quantity < item.quantity or listing.seller_id == user.id):
             raise CheckoutError(f"“{listing.title}” is no longer available in that quantity. Update your cart and try again.")
         if is_cod and not listing.cod_active:
             raise CheckoutError(f"“{listing.title}” no longer offers Pay on Delivery.")
+        
         orders.append(Order(
             listing=listing, buyer=user, seller=listing.seller, title=listing.title, source=Order.Source.BUY,
             quantity=item.quantity, amount=listing.price * item.quantity, delivery_fee=listing.delivery_fee,

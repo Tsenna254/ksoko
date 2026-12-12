@@ -285,3 +285,9 @@ def staff_toggle(request, pk):
     thread.is_open = not thread.is_open
     thread.save(update_fields=["is_open"])
     return JsonResponse({"is_open": thread.is_open})
+
+@login_required
+@require_POST
+def chat_send(request, pk):
+    if limited(request, "chat_send", 10, 60): # Max 10 messages per minute per user
+        return JsonResponse({"error": "Too many messages. Please wait."}, status=429)
