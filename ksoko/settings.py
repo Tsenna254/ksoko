@@ -110,6 +110,7 @@ TEMPLATES = [
                 "market.context_processors.categories",
                 "market.context_processors.cart",
                 "market.context_processors.site",
+                 "market.context_processors.notifications",
             ],
         },
     },

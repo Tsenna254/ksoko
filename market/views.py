@@ -5,9 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.contrib.auth import get_user_model
-from django.core.cache import cache
-from django.db.models import Avg, Count, F, Q
-from django.http import JsonResponse
+from django.db.models import Avg, Count, F, Q, Max
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -19,7 +17,7 @@ from .throttle import limited, too_many
 from .recommend import recent_queries, record_search, recommend_for, personalisation_off
 from .forms import BidForm, ListingForm, RegisterForm, ReviewForm
 from .models import (AccountSecurity, Bid, Campaign, Category, Listing, MediaAsset,
-                     Order, Review, Watch, FilterParameter, FilterOption, ListingAttribute)
+                     Order, Review, Watch, FilterParameter, FilterOption, ListingAttribute, ChatMessage)
 
 
 def _limits():
@@ -341,3 +339,27 @@ def seller_profile(request, username):
         "reviews": Review.objects.filter(seller=seller).select_related("reviewer", "listing")[:10],
     })
 
+
+@login_required
+def inbox(request):
+    """A unified inbox for buyers and sellers to see their active chats."""
+    # Find all orders where the user is the buyer or seller AND there are chat messages
+    orders = (
+        Order.objects.filter(
+            Q(buyer=request.user) | Q(seller=request.user),
+            chat_messages__isnull=False
+        )
+        .annotate(last_message_time=Max('chat_messages__created_at'))
+        .select_related('buyer', 'seller', 'listing')
+        .order_by('-last_message_time')
+        .distinct()
+    )
+
+    # Calculate unread counts for each order to display in the list
+    for order in orders:
+        order.unread_count_for_user = ChatMessage.objects.filter(
+            order=order, 
+            read_at__isnull=True
+        ).exclude(sender=request.user).count()
+
+    return render(request, "market/inbox.html", {"orders": orders})

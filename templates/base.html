@@ -7,6 +7,54 @@
     <title>{% block title %}Ksoko | Your market, open all day.{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/ksoko.css' %}">
     {% block head %}{% endblock %}
+    <style>
+        /* Floating Chat Widget Styles */
+        #chat-widget-btn {
+            position: fixed; bottom: 24px; right: 24px; z-index: 100;
+            background: var(--green); color: white; border: none; border-radius: 99px;
+            padding: 12px 24px; font-weight: 600; font-size: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); cursor: pointer;
+            display: flex; align-items: center; gap: 8px; transition: transform 0.2s;
+        }
+        #chat-widget-btn:hover { transform: scale(1.05); }
+        
+        #chat-panel {
+            position: fixed; bottom: 90px; right: 24px; z-index: 100;
+            width: 320px; background: var(--card); border: 1px solid var(--line);
+            border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            display: none; flex-direction: column; overflow: hidden;
+        }
+        #chat-panel.open { display: flex; }
+        
+        .chat-header {
+            background: var(--green); color: white; padding: 16px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .chat-header h3 { margin: 0; font-size: 16px; }
+        .chat-header button { background: none; border: none; color: white; font-size: 20px; cursor: pointer; }
+        
+        #chat-messages {
+            height: 280px; overflow-y: auto; padding: 16px;
+            display: flex; flex-direction: column; gap: 10px; background: var(--bg);
+        }
+        .chat-msg {
+            padding: 10px 14px; border-radius: 12px; max-width: 85%;
+            font-size: 14px; line-height: 1.4; word-wrap: break-word;
+        }
+        .chat-msg.bot { background: var(--card); border: 1px solid var(--line); align-self: flex-start; border-bottom-left-radius: 4px; }
+        .chat-msg.user { background: var(--green); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+        
+        .chat-input-area {
+            display: flex; padding: 12px; border-top: 1px solid var(--line); background: var(--card); gap: 8px;
+        }
+        .chat-input-area input {
+            flex: 1; padding: 10px; border: 1px solid var(--line); border-radius: 8px; outline: none;
+        }
+        .chat-input-area input:focus { border-color: var(--orange); }
+        .chat-input-area button {
+            background: var(--orange); color: white; border: none; border-radius: 8px; padding: 0 16px; cursor: pointer; font-weight: 600;
+        }
+    </style>
 </head>
 <body>
     <!-- Background Overlays for custom themes -->
@@ -22,7 +70,7 @@
                 {% if user.is_authenticated %}
                     <span>Hi, {{ user.username }}</span>
                     <a href="{% url 'my_orders' %}">My orders</a>
-                    <a href="{% url 'seller_sales' %}">My sales</a> <!-- FIXED: Changed my_sales to seller_sales -->
+                    <a href="{% url 'seller_sales' %}">My sales</a>
                     <a href="{% url 'my_listings' %}">My listings</a>
                     {% if user.is_staff %}
                         <a href="{% url 'dashboard' %}">Dashboard</a>
@@ -33,7 +81,12 @@
                 {% endif %}
             </div>
             <div>
-                <a href="{% url 'support_inbox' %}">Support chat</a>
+                {% if user.is_staff %}
+                    <a href="{% url 'support_inbox' %}">Staff Inbox</a>
+                {% else %}
+                    <button class="linkbtn" onclick="toggleChat()">Support chat</button>
+                {% endif %}
+                
                 {% if user.is_authenticated %}
                     <form method="post" action="{% url 'logout' %}" class="inline">
                         {% csrf_token %}
@@ -70,6 +123,20 @@
 
             <!-- User Actions -->
             <div class="hicons">
+                {% if user.is_authenticated %}
+                <!-- MESSAGE NOTIFICATION ICON (Now goes to Inbox) -->
+                <a href="{% url 'inbox' %}" class="hicon" aria-label="Messages" style="position: relative;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    {% if unread_messages_count > 0 %}
+                        <span class="badge" style="position: absolute; top: 2px; right: 2px; background: var(--red); color: white; border-radius: 50%; font-size: 10px; width: 16px; height: 16px; display: grid; place-items: center; font-weight: bold; border: 2px solid var(--bg);">
+                            {{ unread_messages_count }}
+                        </span>
+                    {% endif %}
+                </a>
+                {% endif %}
+
                 <a href="{% url 'watchlist' %}" class="hicon" aria-label="Watchlist">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/></svg>
                 </a>
@@ -156,6 +223,115 @@
         </a>
     </div>
 
+    <!-- ================= FLOATING SUPPORT WIDGET ================= -->
+    <button id="chat-widget-btn" onclick="toggleChat()">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+        Contact us
+    </button>
+
+    <div id="chat-panel">
+        <div class="chat-header">
+            <h3>Ksoko Support</h3>
+            <button onclick="toggleChat()">×</button>
+        </div>
+        <div id="chat-messages">
+            <div class="chat-msg bot">
+                Hi 👋 How can we help? Write to us here. You can also message us on WhatsApp.
+            </div>
+        </div>
+        <form class="chat-input-area" id="chat-form" onsubmit="sendChatMessage(event)">
+            <input type="text" id="chat-input" placeholder="Type your message..." required autocomplete="off">
+            <button type="submit">Send</button>
+        </form>
+    </div>
+
     {% block scripts %}{% endblock %}
+
+    <!-- Support Chat JavaScript -->
+    <script>
+        let chatPollInterval = null;
+        let lastMessageCount = 1;
+
+        function toggleChat() {
+            const panel = document.getElementById('chat-panel');
+            panel.classList.toggle('open');
+            if (panel.classList.contains('open')) {
+                document.getElementById('chat-input').focus();
+                if (!chatPollInterval) {
+                    chatPollInterval = setInterval(pollMessages, 5000); 
+                }
+            } else {
+                clearInterval(chatPollInterval);
+                chatPollInterval = null;
+            }
+        }
+
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+
+        function appendMessage(text, isUser) {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = `chat-msg ${isUser ? 'user' : 'bot'}`;
+            div.textContent = text;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+            lastMessageCount++;
+        }
+
+        async function sendChatMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const msg = input.value.trim();
+            if (!msg) return;
+
+            appendMessage(msg, true);
+            input.value = '';
+
+            try {
+                const formData = new FormData();
+                formData.append('body', msg);
+                
+                await fetch("{% url 'support_send' %}", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                    body: formData
+                });
+            } catch (err) {
+                console.error('Chat send error:', err);
+            }
+        }
+
+        async function pollMessages() {
+            try {
+                const res = await fetch("{% url 'support_poll' %}");
+                if (!res.ok) return;
+                
+                const data = await res.json();
+                if (data.messages && data.messages.length > lastMessageCount) {
+                    const newMessages = data.messages.slice(lastMessageCount);
+                    newMessages.forEach(m => {
+                        if (m.sender === 'staff') {
+                            appendMessage(m.body, false);
+                        }
+                    });
+                }
+            } catch (err) {
+                console.error('Chat poll error:', err);
+            }
+        }
+    </script>
 </body>
 </html>

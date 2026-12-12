@@ -37,11 +37,9 @@ urlpatterns = [
     path("listings/<int:pk>/watch/", views.toggle_watch, name="toggle_watch"),
     path("my/listings/", views.my_listings, name="my_listings"),
     path("my/orders/", views.my_orders, name="my_orders"),
-    
-    # NEW SHIPPING TRACKING URLS
+    path("inbox/", views.inbox, name="inbox"),  # <--- ADDED INBOX ROUTE
     path("orders/<int:pk>/ship/", views.mark_order_shipped, name="mark_order_shipped"),
     path("orders/<int:pk>/confirm-delivery/", views.confirm_order_delivery, name="confirm_order_delivery"),
-    
     path("orders/<int:pk>/review/", views.review_create, name="review_create"),
     path("orders/<int:pk>/chat/", chat.order_chat, name="order_chat"),
     path("orders/<int:pk>/chat/messages/", chat.chat_messages, name="chat_messages"),

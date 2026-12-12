@@ -18,7 +18,19 @@ MAX_LENGTH = 1000     # characters per message
 HISTORY = 100         # messages shown when the chat is opened
 POLL_BATCH = 100      # most new messages sent back in one poll
 
+def order_chat(request, pk):
+    order = get_object_or_404(Order, pk=pk)
+    # Ensure the user is either the buyer or seller for this order
+    if request.user != order.buyer and request.user != order.seller:
+        raise Http404
 
+    # MARK MESSAGES AS READ
+    ChatMessage.objects.filter(
+        order=order,
+        read_at__isnull=True
+    ).exclude(sender=request.user).update(read_at=timezone.now())
+
+  
 def _order_for(user, pk):
     """The order, but only for its buyer or seller and only while chat is open. Everyone else gets a 404."""
     order = get_object_or_404(Order.objects.select_related("listing", "buyer", "seller", "payment"), pk=pk)
