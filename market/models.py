@@ -277,7 +277,7 @@ class Order(models.Model):
     total = models.DecimalField(max_digits=12, decimal_places=2)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
     
-    # NEW TRACKING FIELDS
+    # Shipping Tracking Fields
     shipped_at = models.DateTimeField(null=True, blank=True)
     buyer_confirmed_delivery = models.BooleanField(default=False)
     buyer_confirmed_at = models.DateTimeField(null=True, blank=True)
@@ -530,10 +530,8 @@ class Payment(models.Model):
         self.confirmed_at, self.confirmed_by = now, staff
         self.save(update_fields=["status", "confirmed_at", "confirmed_by", "note"])
         
-        # --- CHANGED: Set to PROCESSING instead of COMPLETED ---
+        # Orders move to PROCESSING (not COMPLETED) until delivery is confirmed by both parties
         self.orders.update(status=Order.Status.PROCESSING)
-        # -------------------------------------------------------
-        
         self.listing_fees.update(status="paid", paid_at=now)
         return True
 
@@ -784,6 +782,11 @@ class AccountSecurity(models.Model):
     business_name = models.CharField(max_length=100, blank=True)
     business_reg_number = models.CharField(max_length=50, blank=True, help_text="Company Reg No or KRA PIN")
 
+    is_potential_fraud = models.BooleanField(
+        default=False, 
+        help_text="Flagged if multiple accounts hit business limits from the same IP."
+    )
+
     def evaluate_business_status(self):
         """Checks if the seller has exceeded limits and needs to upgrade."""
         completed_orders = Order.objects.filter(seller=self.user, status=Order.Status.COMPLETED)
@@ -803,8 +806,32 @@ class AccountSecurity(models.Model):
         if self.business_status == self.BusinessStatus.INDIVIDUAL:
             if eligible_volume >= Decimal("200000.00") or has_exceeded_category_limit:
                 self.business_status = self.BusinessStatus.REQUIRES_BUSINESS
+                
+                # --- NEW: CHECK FOR FRAUD RING ---
+                self.check_for_fraud_ring()
+                # ---------------------------------
 
-        self.save(update_fields=["total_sales_volume", "business_status"])
+        self.save(update_fields=["total_sales_volume", "business_status", "is_potential_fraud"])
+
+    def check_for_fraud_ring(self):
+        """Checks if 3+ accounts hit the limit from the same IP and flags them."""
+        # Get the most recent IP this user used
+        recent_ip = self.user.known_ips.order_by('-last_seen').first()
+        if not recent_ip:
+            return
+
+        # Find other users who have also hit the limit from the same IP
+        other_flagged_users = AccountSecurity.objects.filter(
+            business_status=self.BusinessStatus.REQUIRES_BUSINESS,
+            user__known_ips__ip_hash=recent_ip.ip_hash
+        ).exclude(user=self.user)
+
+        # If this user + 2 others (3 total) share the IP, flag everyone
+        if other_flagged_users.count() >= 2:
+            self.is_potential_fraud = True
+            for sec in other_flagged_users:
+                sec.is_potential_fraud = True
+                sec.save(update_fields=["is_potential_fraud"])
 
     def grant_super_vendor(self):
         self.is_super_vendor = True
