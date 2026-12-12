@@ -1,5 +1,7 @@
 from .models import Category, SiteSettings, ChatMessage
 from django.db.models import Q
+from django.conf import settings
+
 
 def categories(request):
     return {"nav_categories": Category.objects.top().prefetch_related("children")}
@@ -28,3 +30,5 @@ def notifications(request):
     ).exclude(sender=request.user).count()
 
     return {"unread_messages_count": unread_count}
+def whatsapp(request):
+    return {"whatsapp_number": settings.WHATSAPP_NUMBER}
