@@ -1,14 +1,4 @@
-"""Live chat between website visitors and the support team (the Contact us bubble and the staff inbox).
 
-It uses plain polling (pages ask for news every few seconds), so it needs no WebSockets, no Redis and no extra
-services, and it works on Render's free tier.
-
-  * Visitors (signed in or not) chat from the bubble. Their conversation is remembered in their session.
-  * Staff answer from the inbox at /manage/support/.
-  * "Online now" shows while a staff member has the inbox open.
-  * When nobody is watching, new visitor messages are emailed to CONTACT_NOTIFY_EMAIL / CONTACT_EMAIL, and a staff
-    reply is emailed to a visitor who has left the page, so nobody is left waiting.
-"""
 import logging
 import os
 import threading
@@ -285,9 +275,3 @@ def staff_toggle(request, pk):
     thread.is_open = not thread.is_open
     thread.save(update_fields=["is_open"])
     return JsonResponse({"is_open": thread.is_open})
-
-@login_required
-@require_POST
-def chat_send(request, pk):
-    if limited(request, "chat_send", 10, 60): # Max 10 messages per minute per user
-        return JsonResponse({"error": "Too many messages. Please wait."}, status=429)
