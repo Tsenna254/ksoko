@@ -323,15 +323,21 @@ class BidForm(forms.Form):
 class RegisterForm(UserCreationForm):
     email = forms.EmailField(required=True)
 
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ("username", "email")
+
+    def clean_username(self):
+        username = self.cleaned_data.get("username")
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("A user with that username already exists. Usernames are not case-sensitive.")
+        return username
+
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError("That email address is already registered. Try signing in instead.")
         return email
-
-    class Meta(UserCreationForm.Meta):
-        model = User
-        fields = ("username", "email")
 
 
 class ReviewForm(forms.ModelForm):

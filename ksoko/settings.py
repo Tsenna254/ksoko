@@ -105,7 +105,7 @@ TEMPLATES = [
                 "market.context_processors.cart",
                 "market.context_processors.site",
                 "market.context_processors.notifications",
-                "market.context_processors.whatsapp",  # <--- ADDED THIS LINE
+                "market.context_processors.whatsapp",
             ],
         },
     },
@@ -131,6 +131,12 @@ def _database():
 
 
 DATABASES = {"default": _database()}
+
+# ---- AUTHENTICATION BACKENDS ----
+AUTHENTICATION_BACKENDS = [
+    'market.backends.CaseInsensitiveModelBackend',  # Custom case-insensitive login
+    'django.contrib.auth.backends.ModelBackend',    # Default fallback
+]
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

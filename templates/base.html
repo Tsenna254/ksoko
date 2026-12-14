@@ -17,7 +17,7 @@
             display: flex; align-items: center; gap: 8px; transition: transform 0.2s;
         }
         #chat-widget-btn:hover { transform: scale(1.05); }
-        
+
         #chat-panel {
             position: fixed; bottom: 90px; right: 24px; z-index: 100;
             width: 320px; background: var(--card); border: 1px solid var(--line);
@@ -25,14 +25,14 @@
             display: none; flex-direction: column; overflow: hidden;
         }
         #chat-panel.open { display: flex; }
-        
+
         .chat-header {
             background: var(--green); color: white; padding: 16px;
             display: flex; justify-content: space-between; align-items: center;
         }
         .chat-header h3 { margin: 0; font-size: 16px; }
         .chat-header button { background: none; border: none; color: white; font-size: 20px; cursor: pointer; }
-        
+
         #chat-messages {
             height: 280px; overflow-y: auto; padding: 16px;
             display: flex; flex-direction: column; gap: 10px; background: var(--bg);
@@ -43,7 +43,7 @@
         }
         .chat-msg.bot { background: var(--card); border: 1px solid var(--line); align-self: flex-start; border-bottom-left-radius: 4px; }
         .chat-msg.user { background: var(--green); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
-        
+
         /* WhatsApp Button Styles */
         .chat-whatsapp-bar {
             padding: 10px 16px; background: #E8F5E9; border-top: 1px solid #C8E6C9;
@@ -70,7 +70,7 @@
     </style>
 </head>
 <body>
-    <!-- Background Overlays -->
+    <!-- Background Overlays for custom themes -->
     {% if site.site_background %}
     <div class="sitebg" style="background-image: url('{{ site.site_background.url }}');"></div>
     <div class="sitebg-veil" style="--ov: {{ site.background_overlay }}%;"></div>
@@ -99,7 +99,7 @@
                 {% else %}
                     <button class="linkbtn" onclick="toggleChat()">Support chat</button>
                 {% endif %}
-                
+
                 {% if user.is_authenticated %}
                     <form method="post" action="{% url 'logout' %}" class="inline">
                         {% csrf_token %}
@@ -137,6 +137,7 @@
             <!-- User Actions -->
             <div class="hicons">
                 {% if user.is_authenticated %}
+                <!-- MESSAGE NOTIFICATION ICON (Now goes to Inbox) -->
                 <a href="{% url 'inbox' %}" class="hicon" aria-label="Messages" style="position: relative;">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -157,6 +158,7 @@
                     {% if cart_count %}<span class="badge">{{ cart_count }}</span>{% endif %}
                 </a>
 
+                <!-- THE WALL: Sell an item button -->
                 {% if user.is_authenticated and user.security.business_status == 'requires_business' %}
                     <a href="{% url 'upgrade_to_business' %}" class="sellbtn" style="background: var(--deal); border-color: var(--deal); color: white;" title="Business Registration Required">
                         ⚠️ Upgrade to Sell
@@ -247,7 +249,8 @@
             <button onclick="toggleChat()">×</button>
         </div>
         <div id="chat-messages">
-            <div class="chat-msg bot">
+            <!-- Welcome message shown to everyone -->
+            <div class="chat-msg bot" id="chat-welcome">
                 Hi 👋 How can we help? Write to us here, or click the WhatsApp button below.
             </div>
         </div>
@@ -259,9 +262,22 @@
             </a>
         </div>
 
-        <form class="chat-input-area" id="chat-form" onsubmit="sendChatMessage(event)">
-            <input type="text" id="chat-input" placeholder="Type your message..." required autocomplete="off">
-            <button type="submit">Send</button>
+        <form id="chat-form" onsubmit="sendMessage(event)">
+            {% csrf_token %}
+            <!-- Honeypot field to stop bots -->
+            <input type="text" name="website" style="display:none" tabindex="-1" autocomplete="off">
+
+            <!-- Setup fields for new visitors -->
+            <div id="chat-setup-fields" style="display:none; padding: 12px; border-top: 1px solid var(--line); background: var(--bg); flex-direction: column; gap: 8px;">
+                <p style="font-size: 12px; color: var(--muted); margin: 0;">Let us know who you are:</p>
+                <input type="text" name="name" placeholder="Your name" style="padding: 8px; border: 1px solid var(--line); border-radius: 8px; outline: none;">
+                <input type="email" name="email" placeholder="Your email (optional)" style="padding: 8px; border: 1px solid var(--line); border-radius: 8px; outline: none;">
+            </div>
+
+            <div class="chat-input-area">
+                <input type="text" name="body" id="chat-input" placeholder="Type your message..." required autocomplete="off">
+                <button type="submit">Send</button>
+            </div>
         </form>
     </div>
     {% endif %}
@@ -271,7 +287,8 @@
     <!-- Support Chat JavaScript -->
     <script>
         let chatPollInterval = null;
-        let seenMessageIds = new Set(); // Tracks IDs of rendered messages to avoid duplicates
+        let lastMessageId = 0;
+        let currentHasThread = false;
 
         function toggleChat() {
             const panel = document.getElementById('chat-panel');
@@ -282,7 +299,7 @@
                 document.getElementById('chat-input').focus();
                 pollMessages(); // Fetch immediately
                 if (!chatPollInterval) {
-                    chatPollInterval = setInterval(pollMessages, 4000); // Poll every 4s
+                    chatPollInterval = setInterval(pollMessages, 4000); // Poll every 4 seconds
                 }
             } else {
                 clearInterval(chatPollInterval);
@@ -305,60 +322,111 @@
             return cookieValue;
         }
 
-        function appendMessage(text, isUser) {
+        function appendMessage(body, mine, who, time) {
             const container = document.getElementById('chat-messages');
             if (!container) return;
 
             const div = document.createElement('div');
-            div.className = `chat-msg ${isUser ? 'user' : 'bot'}`;
-            div.textContent = text;
+            div.className = `chat-msg ${mine ? 'user' : 'bot'}`;
+
+            if (!mine && who) {
+                const sender = document.createElement('strong');
+                sender.style.cssText = 'font-size: 11px; display: block; margin-bottom: 2px; opacity: 0.8;';
+                sender.textContent = who;
+                div.appendChild(sender);
+            }
+
+            div.appendChild(document.createTextNode(body));
+            if (time) {
+                const timestamp = document.createElement('span');
+                timestamp.style.cssText = `font-size: 10px; display: block; margin-top: 4px; opacity: 0.6; text-align: ${mine ? 'right' : 'left'};`;
+                timestamp.textContent = time;
+                div.appendChild(timestamp);
+            }
+
             container.appendChild(div);
             container.scrollTop = container.scrollHeight;
         }
 
-        async function sendChatMessage(e) {
-            e.preventDefault();
-            const input = document.getElementById('chat-input');
-            const msg = input.value.trim();
-            if (!msg) return;
-
-            input.value = ''; // Clear input immediately
-
-            try {
-                const formData = new FormData();
-                formData.append('body', msg);
-
-                await fetch("{% url 'support_send' %}", {
-                    method: 'POST',
-                    headers: { 'X-CSRFToken': getCookie('csrftoken') },
-                    body: formData
-                });
-
-                // Immediately poll to render the new message
-                pollMessages();
-            } catch (err) {
-                console.error('Chat send error:', err);
-            }
-        }
-
         async function pollMessages() {
             try {
-                const res = await fetch("{% url 'support_poll' %}?open=1");
+                // We MUST pass ?open=1&after=<id> for the backend to return messages
+                const res = await fetch("{% url 'support_poll' %}?open=1&after=" + lastMessageId);
                 if (!res.ok) return;
-                
+
                 const data = await res.json();
 
-                if (data.messages) {
+                currentHasThread = data.has_thread;
+
+                // Toggle the setup fields based on whether a thread exists
+                const setupFields = document.getElementById('chat-setup-fields');
+                if (!currentHasThread) {
+                    setupFields.style.display = 'flex';
+                } else {
+                    setupFields.style.display = 'none';
+                    document.getElementById('chat-welcome').style.display = 'none'; // Hide welcome if messages exist
+                }
+
+                if (data.messages && data.messages.length > 0) {
                     data.messages.forEach(m => {
-                        // If we haven't seen this message ID, add it to the DOM
-                        if (!seenMessageIds.has(m.id)) {
-                            seenMessageIds.add(m.id);
-                            appendMessage(m.body, m.mine);
+                        if (m.id > lastMessageId) {
+                            lastMessageId = m.id;
+                            appendMessage(m.body, m.mine, m.who, m.time);
                         }
                     });
                 }
             } catch (err) {
                 console.error('Chat poll error:', err);
+            }
+        }
+
+        async function sendMessage(e) {
+            e.preventDefault();
+            const form = e.target;
+            const formData = new FormData(form);
+            const msg = formData.get('body').trim();
+            if (!msg) return;
+
+            // If this is a new thread, require name/email
+            if (!currentHasThread) {
+                const name = formData.get('name')?.trim();
+                if (!name) {
+                    alert('Please enter your name so we know who we are talking to.');
+                    return;
+                }
+            }
+
+            try {
+                const res = await fetch("{% url 'support_send' %}", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': getCookie('csrftoken') },
+                    body: formData
+                });
+
+                const data = await res.json();
+
+                if (!res.ok || data.error) {
+                    alert(data.error || 'Could not send message.');
+                    return;
+                }
+
+                // Clear input
+                form.querySelector('input[name="body"]').value = '';
+
+                // Add message immediately (don't wait for next poll)
+                if (data.message) {
+                    lastMessageId = data.message.id;
+                    appendMessage(data.message.body, true, 'You', data.message.time);
+                }
+
+                // If thread was just created, hide the setup fields
+                if (!currentHasThread) {
+                    currentHasThread = true;
+                    document.getElementById('chat-setup-fields').style.display = 'none';
+                    document.getElementById('chat-welcome').style.display = 'none';
+                }
+            } catch (err) {
+                console.error('Chat send error:', err);
             }
         }
     </script>
