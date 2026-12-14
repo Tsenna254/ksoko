@@ -9,11 +9,11 @@ URL names:  min_price max_price cond type free_delivery cod on_sale rating (1 to
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
+from django.core.cache import cache
 from django.db.models import Case, DecimalField, F, OuterRef, Subquery, Sum, Value, When, Q
 from django.db.models.functions import Coalesce
 
 from .models import Category, FilterParameter, Listing, ListingFee, ListingAttribute, FilterOption
-from django.core.cache import cache
 
 SORTS = [
     ("new", "Newest"), ("low", "Price: low to high"), ("high", "Price: high to low"),
@@ -23,9 +23,61 @@ NAMES_BY_KEY = dict(SORTS)
 BASIC_KEYS = ("min_price", "max_price", "cond", "type", "free_delivery", "cod", "on_sale", "rating")
 
 
-def load_parameters():
-    return list(FilterParameter.objects.filter(is_active=True, show_in_filter=True).prefetch_related("options__categories", "categories"))
+# ---------------------------------------------------------------------------
+# CACHED HELPERS
+# ---------------------------------------------------------------------------
 
+def load_parameters():
+    """All active filter parameters. Cached 24h — they rarely change."""
+    specs = cache.get("filter_params_v2")
+    if specs is None:
+        specs = list(
+            FilterParameter.objects
+            .filter(is_active=True, show_in_filter=True)
+            .prefetch_related("options__categories", "categories")
+        )
+        cache.set("filter_params_v2", specs, 86400)
+    return specs
+
+
+def _family_ids_cached(category):
+    """Cache `category.family_ids()` — it's a DB query otherwise run 2x per listing page."""
+    if category is None:
+        return None
+    key = f"cat_family_v1_{category.pk}"
+    ids = cache.get(key)
+    if ids is None:
+        ids = tuple(category.family_ids())     # tuple so it can't be mutated by a caller
+        cache.set(key, ids, 86400)
+    return list(ids)
+
+
+def _available_option_ids(current, cache_ttl=300):
+    """Set of FilterOption IDs that have at least one active listing in `current`.
+
+    Returns a *new* set (mutable) so the caller can add "currently selected" options
+    without corrupting the cache for the next request.
+    """
+    cat_key = str(current.pk) if current else "all"
+    key = f"avail_opts_v2_{cat_key}"
+    cached = cache.get(key)
+    if cached is not None:
+        return set(cached)                     # copy — caller may mutate
+
+    qs = ListingAttribute.objects.filter(
+        listing__status=Listing.Status.ACTIVE,
+        option__isnull=False,
+    )
+    if current:
+        qs = qs.filter(listing__category_id__in=_family_ids_cached(current))
+    ids = frozenset(qs.values_list("option_id", flat=True).distinct())
+    cache.set(key, ids, cache_ttl)
+    return set(ids)
+
+
+# ---------------------------------------------------------------------------
+# FILTER APPLICATION + SORT (unchanged)
+# ---------------------------------------------------------------------------
 
 def _dec(text):
     try:
@@ -47,13 +99,13 @@ def apply(qs, GET, specs):
         qs = qs.filter(condition__in=conditions)
     if GET.get("type") in Listing.Type.values:
         qs = qs.filter(listing_type=GET["type"])
-    if GET.get("rating") in ("1", "2", "3", "4"):     # "4 stars and up": needs the product_avg annotation from with_counts()
+    if GET.get("rating") in ("1", "2", "3", "4"):
         qs = qs.filter(product_avg__gte=int(GET["rating"]))
     if GET.get("free_delivery") == "1":
         qs = qs.filter(delivery_fee=0)
     if GET.get("on_sale") == "1":
         qs = qs.filter(listing_type=Listing.Type.BUY, original_price__gt=F("price"))
-    if GET.get("cod") == "1":      # opted in, and the seller's fee covers the item's value (same rule as Listing.cod_active)
+    if GET.get("cod") == "1":
         paid = (ListingFee.objects.filter(listing=OuterRef("pk"), status="paid").order_by().values("listing")
                 .annotate(total=Sum("covers_value")).values("total"))
         qs = (qs.filter(allow_cod=True, listing_type=Listing.Type.BUY)
@@ -72,7 +124,7 @@ def apply(qs, GET, specs):
                 bounds["attributes__number__gte"] = lo
             if hi is not None:
                 bounds["attributes__number__lte"] = hi
-            if bounds:              # one filter() call so both limits apply to the same value
+            if bounds:
                 qs = qs.filter(attributes__parameter=p, **bounds)
         elif GET.get(key) == "1":
             qs = qs.filter(attributes__parameter=p, attributes__yes=True)
@@ -119,29 +171,26 @@ def _url(GET, drop=(), **set_values):
     return "?" + encoded if encoded else "?"
 
 
+# ---------------------------------------------------------------------------
+# TOOLBAR — the caching win is here
+# ---------------------------------------------------------------------------
+
 def toolbar(request, current, specs):
     """Everything the filter pop-up, the active-filter chips and the sort menu need."""
     GET = request.GET
     shown = [p for p in specs if p.applies_to(current)]
     options = {o.pk: o for p in specs for o in p.options.all()}
 
-    # --- Calculate which options actually have active listings in this category ---
-    active_attr_qs = ListingAttribute.objects.filter(
-        listing__status=Listing.Status.ACTIVE,
-        option__isnull=False
-    )
-    if current:
-        active_attr_qs = active_attr_qs.filter(listing__category__in=current.family_ids())
-    
-    available_option_ids = set(active_attr_qs.values_list('option_id', flat=True).distinct())
-    
-    # Keep currently selected options so the user can uncheck them
+    # --- CACHED: which option IDs actually have active listings ---
+    available_option_ids = _available_option_ids(current)   # returns a mutable set
+
+    # Keep currently selected options so the user can uncheck them (mutate the copy, not the cache)
     for p in specs:
         key = f"p{p.pk}"
         for x in GET.getlist(key):
             if x.isdigit():
                 available_option_ids.add(int(x))
-    # ------------------------------------------------------------------------------
+    # ---------------------------------------------------------------
 
     sections, chips = [], []
     lo, hi = GET.get("min_price", ""), GET.get("max_price", "")
@@ -176,12 +225,12 @@ def toolbar(request, current, specs):
     for p in shown:
         key = f"p{p.pk}"
         chosen = {x for x in GET.getlist(key)}
-        
-        # Filter the options to only those available in this category
+
         if p.kind == FilterParameter.Kind.CHOICE:
-            valid_categories = current.family_ids() if current else []
+            # Use the cached family_ids — no DB query here anymore
+            valid_categories = _family_ids_cached(current) if current else []
             if current and current.parent_id:
-                valid_categories.append(current.parent_id)
+                valid_categories = list(valid_categories) + [current.parent_id]
 
             param_options = p.options.filter(
                 Q(pk__in=available_option_ids) &
