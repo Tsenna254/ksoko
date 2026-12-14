@@ -13,6 +13,7 @@ from django.db.models import Case, DecimalField, F, OuterRef, Subquery, Sum, Val
 from django.db.models.functions import Coalesce
 
 from .models import Category, FilterParameter, Listing, ListingFee, ListingAttribute, FilterOption
+from django.core.cache import cache
 
 SORTS = [
     ("new", "Newest"), ("low", "Price: low to high"), ("high", "Price: high to low"),

@@ -10,6 +10,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+from django.core.cache import cache
+from django.views.decorators.cache import cache_page
+from django.views.decorators.vary  import vary_on_cookie
 
 from . import filters
 from .cod import sync_cod_fee
