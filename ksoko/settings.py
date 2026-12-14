@@ -80,6 +80,10 @@ MIDDLEWARE = [
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+
+    # --- NEW: Upload Size Limit Middleware ---
+    "market.middleware.UploadSizeLimitMiddleware",
+
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -132,10 +136,9 @@ def _database():
 
 DATABASES = {"default": _database()}
 
-# ---- AUTHENTICATION BACKENDS ----
 AUTHENTICATION_BACKENDS = [
-    'market.backends.CaseInsensitiveModelBackend',  # Custom case-insensitive login
-    'django.contrib.auth.backends.ModelBackend',    # Default fallback
+    'market.backends.CaseInsensitiveModelBackend',
+    'django.contrib.auth.backends.ModelBackend',
 ]
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -190,12 +193,16 @@ LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "home"
 
+# ---- Upload limits -----------------------------------------------------------------------
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 DATA_UPLOAD_MAX_NUMBER_FILES = 20
 MAX_LISTING_IMAGES = 6
 MAX_IMAGE_MB = 5
 MAX_PROMO_IMAGE_MB = 5
 MAX_PROMO_VIDEO_MB = 25
+
+# NEW: Absolute maximum request size (10MB). Blocks huge payloads at the middleware level.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 TRUST_PROXY_HEADERS = _flag("TRUST_PROXY_HEADERS")
 TRUSTED_PROXY_COUNT = int(os.environ.get("TRUSTED_PROXY_COUNT", "1"))

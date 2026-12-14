@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.core.cache import cache
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect
 
 from . import maintenance
@@ -16,6 +16,35 @@ from .verification import is_email_verified
 
 SKIP = ("/static/", "/media/", "/favicon.ico")
 logger = logging.getLogger(__name__)
+
+
+class UploadSizeLimitMiddleware:
+    """
+    Blocks massive payloads before they are parsed into memory.
+    This stops a 2GB upload from crashing the server (Denial of Service).
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+        # Default to 10MB if not set in settings
+        self.max_size = getattr(settings, 'DATA_UPLOAD_MAX_MEMORY_SIZE', 10 * 1024 * 1024)
+
+    def __call__(self, request):
+        content_length = request.META.get('CONTENT_LENGTH')
+
+        if content_length:
+            try:
+                # Convert the header value to an integer
+                if int(content_length) > self.max_size:
+                    return JsonResponse(
+                        {"error": "Request payload too large. Maximum size is 10MB."},
+                        status=413
+                    )
+            except (ValueError, TypeError):
+                # If the header is malformed, let Django handle it normally
+                pass
+
+        return self.get_response(request)
 
 
 class AccountGuardMiddleware:

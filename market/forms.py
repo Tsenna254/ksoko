@@ -197,6 +197,11 @@ class ListingForm(forms.ModelForm):
             checked = forms.ImageField().clean(f)
             if checked.image.format not in ALLOWED_FORMATS:
                 raise forms.ValidationError(f"{f.name} must be a JPG, PNG or WebP image.")
+
+            # NEW: Check dimensions to prevent memory exhaustion from decompression bombs
+            if checked.image.width > 4000 or checked.image.height > 4000:
+                raise forms.ValidationError(f"{f.name} dimensions are too large (max 4000x4000 pixels).")
+
             valid.append(checked)
         return valid
 
@@ -423,6 +428,9 @@ def _check_image(f, max_mb, label):
         img = Image.open(f)
         img.verify()
         ok = img.format in ALLOWED_FORMATS
+        # NEW: Check dimensions to prevent memory exhaustion from decompression bombs
+        if img.width > 4000 or img.height > 4000:
+            raise forms.ValidationError(f"{label} dimensions are too large (max 4000x4000 pixels).")
     except Exception:
         ok = False
     f.seek(0)
