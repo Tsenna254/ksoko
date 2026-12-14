@@ -1,70 +1,680 @@
-{% extends "base.html" %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Help Centre | ksoko - Buy and sell almost anything</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: { extend: {
+        fontFamily: { sans: ['Inter','sans-serif'], display: ['Plus Jakarta Sans','Inter','sans-serif'] },
+        colors: { ksoko: { orange:'#F5820D', orangeHover:'#EA7600', orangeDeep:'#D96B00', orangeSoft:'#FFF7ED', green:'#1B7A43', greenHover:'#156938', greenSoft:'#ECFDF5', blue:'#2563EB', blueHover:'#1D4ED8', charcoal:'#1F2937' } }
+      } }
+    }
+  </script>
+  <style>
+    .accordion-content{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s cubic-bezier(.4,0,.2,1)}
+    .accordion-item.open .accordion-content{grid-template-rows:1fr}
+    .accordion-inner{overflow:hidden}
+    .accordion-chevron{transition:transform .24s ease}
+    .accordion-item.open .accordion-chevron{transform:rotate(180deg)}
+    .ksoko-hero-gradient{background:linear-gradient(105deg,#D96B00 0%,#F5820D 52%,#E58118 100%)}
+    .no-scrollbar::-webkit-scrollbar{display:none}
+    .no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
+  </style>
+</head>
+<body class="bg-white text-[#1F2937] font-sans antialiased">
 
-{% block title %}Help Centre - Ksoko{% endblock %}
+  <!-- HEADER -->
+  <header class="sticky top-0 z-40 bg-white border-b border-[#E5E7EB]">
+    <!-- Tier 1 -->
+    <div class="border-b border-[#F3F4F6] bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between text-[12.5px] text-gray-600">
+        <div class="flex items-center gap-4">
+          {% if user.is_authenticated %}
+            <span class="font-medium text-gray-800">Hi, {{ user.username }}</span>
+          {% else %}
+            <a href="{% url 'login' %}" class="font-medium text-gray-800 hover:text-[#F5820D]">Sign in</a>
+            <a href="{% url 'register' %}" class="hover:text-[#F5820D]">Register</a>
+          {% endif %}
+          <a href="{% url 'listing_list' %}?type=auction" class="hover:text-[#F5820D]">Auctions</a>
+          <span class="hidden sm:inline text-gray-300">|</span>
+          <span class="hidden sm:inline-flex items-center gap-1 text-[#1B7A43] font-medium">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#1B7A43]"></span>
+            Help Centre
+          </span>
+        </div>
+        <div class="hidden md:flex items-center gap-4 lg:gap-5">
+          {% if user.is_authenticated %}
+            <a href="{% url 'sell' %}" class="hover:text-[#F5820D]">Sell</a>
+            <a href="{% url 'watchlist' %}" class="hover:text-[#F5820D]">Watchlist</a>
+            <a href="{% url 'my_listings' %}" class="hover:text-[#F5820D]">My listings</a>
+            <a href="{% url 'seller_campaigns' %}" class="hover:text-[#F5820D]">Campaigns</a>
+            <a href="{% url 'my_orders' %}" class="hover:text-[#F5820D]">My orders</a>
+            <a href="{% url 'seller_sales' %}" class="hover:text-[#F5820D]">My sales</a>
+            {% if user.is_staff %}
+              <a href="{% url 'dashboard' %}" class="hover:text-[#F5820D]">Dashboard</a>
+            {% endif %}
+            <button onclick="openTicketModal()" class="hover:text-[#F5820D] cursor-pointer">Support chat</button>
+            <form method="post" action="{% url 'logout' %}" class="inline m-0">
+              {% csrf_token %}
+              <button type="submit" class="hover:text-gray-900 cursor-pointer bg-transparent border-0 p-0 font-[inherit] text-[inherit]">Sign out</button>
+            </form>
+          {% else %}
+            <a href="{% url 'login' %}" class="hover:text-[#F5820D]">Sign in</a>
+            <button onclick="openTicketModal()" class="hover:text-[#F5820D] cursor-pointer">Support chat</button>
+          {% endif %}
+        </div>
+        <div class="flex md:hidden items-center gap-3">
+          <button onclick="openTicketModal()" class="text-[#F5820D] font-semibold">Support chat</button>
+        </div>
+      </div>
+    </div>
 
-{% block content %}
-<main class="wrap" style="max-width: 760px; margin: 40px auto 64px;">
-    <header style="margin-bottom: 28px;">
-        <h1>Help Centre</h1>
-        <p>Need help with an order, payment, or your account? Send our support team a message.</p>
-        <p>You can also email <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>
-    </header>
+    <!-- Tier 2 -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex items-center justify-between gap-3 sm:gap-6">
+        <a href="{% url 'home' %}" class="flex items-center gap-2.5 shrink-0 group">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-[10px] bg-[#F5820D] group-hover:bg-[#EA7600] flex items-center justify-center text-white transition-colors">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 7h12l1 12H5L6 7z" /><path d="M9 7V5a3 3 0 0 1 6 0v2" />
+            </svg>
+          </div>
+          <span class="font-display text-[24px] sm:text-[27px] font-extrabold tracking-tight text-[#1F2937] lowercase leading-none">ksoko</span>
+        </a>
 
-    <section class="scard" style="padding: 24px;">
-        <h2 style="margin-top: 0;">Contact support</h2>
-        <form id="support-ticket-form" action="{% url 'submit_ticket' %}" method="post">
-            {% csrf_token %}
-            <label for="ticket-category">Topic</label>
-            <select id="ticket-category" name="category" required>
-                {% for value, label in support_categories %}
-                    <option value="{{ value }}">{{ label }}</option>
-                {% endfor %}
-            </select>
+        <!-- Help-article search (page-local) -->
+        <div class="relative flex-1 max-w-2xl">
+          <div class="flex items-center w-full rounded-full border border-[#D1D5DB] focus-within:border-[#F5820D] focus-within:ring-2 focus-within:ring-[#F5820D]/20 bg-white overflow-hidden h-10 sm:h-11">
+            <div class="hidden sm:flex items-center relative h-full bg-[#FFF7ED]/60 border-r border-[#E5E7EB]">
+              <select id="search-category-select" onchange="handleHeaderCategoryChange(this.value)" aria-label="Filter help topic" class="appearance-none bg-transparent pl-4 pr-8 h-full text-xs sm:text-[13px] font-medium text-gray-700 focus:outline-none cursor-pointer">
+                <option value="">All topics</option>
+                <option value="buying">Buying &amp; Orders</option>
+                <option value="mpesa">M-Pesa Escrow</option>
+                <option value="auctions">Auctions</option>
+                <option value="selling">Selling &amp; Campaigns</option>
+                <option value="delivery">Delivery &amp; Meetups</option>
+                <option value="account">Account &amp; Disputes</option>
+              </select>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-500 absolute right-3 pointer-events-none"></i>
+            </div>
+            <input type="text" id="hero-search-input" autocomplete="off" placeholder="Search help articles, M-Pesa escrow, auctions, or orders..." class="flex-1 px-4 h-full text-xs sm:text-sm text-gray-900 placeholder-gray-400 bg-transparent focus:outline-none" />
+            <button id="clear-search-btn" onclick="clearSearch()" type="button" class="hidden px-2 text-gray-400 hover:text-gray-600 cursor-pointer" title="Clear search">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <button type="button" onclick="triggerSearchScroll()" aria-label="Search Help Centre" class="h-full px-4 sm:px-5 bg-[#1B7A43] hover:bg-[#156938] text-white flex items-center justify-center transition-colors cursor-pointer shrink-0">
+              <i data-lucide="search" class="w-4 h-4 sm:w-[18px] sm:h-[18px]"></i>
+            </button>
+          </div>
+          <div id="search-suggestions" class="hidden absolute left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-[#E5E7EB] overflow-hidden z-50 divide-y divide-gray-100"></div>
+        </div>
 
-            <label for="ticket-order">Order number <span>(optional)</span></label>
-            <input id="ticket-order" name="order_number" maxlength="50">
+        <!-- Right -->
+        <div class="flex items-center gap-3 sm:gap-4 shrink-0">
+          {% if user.is_authenticated %}
+            <a href="{% url 'home' %}" class="hidden lg:inline-flex p-1.5 text-gray-700 hover:text-[#F5820D]"><i data-lucide="user" class="w-5 h-5"></i></a>
+          {% else %}
+            <a href="{% url 'login' %}" class="hidden lg:inline-flex p-1.5 text-gray-700 hover:text-[#F5820D]"><i data-lucide="user" class="w-5 h-5"></i></a>
+          {% endif %}
+          <a href="{% url 'watchlist' %}" class="hidden lg:inline-flex p-1.5 text-gray-700 hover:text-[#F5820D]"><i data-lucide="heart" class="w-5 h-5"></i></a>
+          <a href="{% url 'cart' %}" class="hidden sm:inline-flex items-center gap-1.5 text-sm font-medium text-gray-800 hover:text-[#F5820D]">
+            <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+            <span>Cart</span>
+            <span class="w-5 h-5 rounded-full bg-[#1B7A43] text-white text-[11px] font-bold flex items-center justify-center">{{ cart_count|default:0 }}</span>
+          </a>
+          <a href="{% url 'sell' %}" class="inline-flex items-center justify-center px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-[#F5820D] hover:bg-[#EA7600] text-white text-xs sm:text-sm font-semibold transition-colors">Sell an item</a>
+        </div>
+      </div>
+    </div>
 
-            <label for="ticket-receipt">M-Pesa receipt <span>(optional)</span></label>
-            <input id="ticket-receipt" name="mpesa_receipt" maxlength="50">
+    <!-- Tier 3 -->
+    <div class="border-t border-[#F3F4F6] bg-white">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-10 flex items-center justify-between text-[13px] font-medium text-gray-700 overflow-x-auto no-scrollbar">
+        <div class="flex items-center gap-5 sm:gap-7 whitespace-nowrap">
+          <a href="{% url 'listing_list' %}?category=computing" class="inline-flex items-center gap-1 hover:text-[#F5820D]"><span>Computing</span><i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-400"></i></a>
+          <a href="{% url 'listing_list' %}?category=phones" class="inline-flex items-center gap-1 hover:text-[#F5820D]"><span>Phones</span><i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-400"></i></a>
+          <span class="h-3.5 w-px bg-gray-200"></span>
+          <a href="#categories-section" class="text-[#F5820D] font-semibold border-b-2 border-[#F5820D] py-2">Help Centre</a>
+          <button onclick="quickSearch('M-Pesa Escrow')" class="hover:text-[#F5820D] cursor-pointer">M-Pesa Escrow</button>
+          <button onclick="quickSearch('Buyer & Seller Safety')" class="hover:text-[#F5820D] cursor-pointer">Buyer &amp; Seller Safety</button>
+          <a href="#order-checker-section" class="hover:text-[#F5820D]">Track Order</a>
+        </div>
+        <div class="hidden sm:flex items-center gap-4 shrink-0">
+          <a href="{% url 'listing_list' %}?type=auction" class="text-[#F5820D] hover:text-[#EA7600] font-semibold">Auctions</a>
+        </div>
+      </div>
+    </div>
+  </header>
 
-            <label for="ticket-phone">Phone number</label>
-            <input id="ticket-phone" name="phone_number" type="tel" maxlength="20" required>
+  <!-- HERO -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8">
+    <div class="ksoko-hero-gradient rounded-[20px] p-7 sm:p-11 lg:p-14 text-white relative overflow-hidden shadow-sm">
+      <div class="hidden md:block absolute right-8 lg:right-14 top-1/2 -translate-y-1/2 pointer-events-none select-none opacity-20">
+        <div class="relative w-72 h-72 flex items-center justify-center">
+          <div class="absolute inset-0 rounded-full border-2 border-dashed border-white/60"></div>
+          <div class="w-48 h-48 rounded-3xl bg-white/20 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center rotate-3">
+            <i data-lucide="shield-check" class="w-16 h-16 text-white mb-2"></i>
+            <span class="font-display font-extrabold text-lg tracking-tight text-white">KSOKO ESCROW</span>
+            <span class="text-xs text-white/90">100% Protected M-Pesa</span>
+          </div>
+        </div>
+      </div>
+      <div class="relative z-10 max-w-2xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/15 text-white text-xs font-medium mb-4">
+          <i data-lucide="life-buoy" class="w-3.5 h-3.5"></i>
+          <span>Ksoko Help Centre &bull; Open all day</span>
+        </div>
+        <h1 class="font-display text-3xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight text-white leading-[1.08] mb-4">
+          How can we help<br class="hidden sm:inline" /> you today?
+        </h1>
+        <p class="text-white/95 text-sm sm:text-base lg:text-[17px] max-w-xl leading-relaxed mb-7">
+          Get instant answers on M-Pesa payments, live auctions, buyer protection, selling on Ksoko, and safe delivery across Kenya.
+        </p>
+        <div class="flex flex-wrap items-center gap-3.5">
+          <a href="#categories-section" class="inline-flex items-center justify-center px-6 py-3 rounded-full bg-white hover:bg-gray-50 text-[#1F2937] text-sm font-semibold shadow-xs">Browse help topics</a>
+          <a href="#order-checker-section" class="inline-flex items-center justify-center px-6 py-3 rounded-full bg-black/15 hover:bg-black/25 text-white border border-white/80 text-sm font-semibold">Track an order</a>
+        </div>
+        <div class="mt-7 pt-5 border-t border-white/20 flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-white/85 font-medium mr-1">Popular searches:</span>
+          <button onclick="quickSearch('M-Pesa Escrow')" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-medium cursor-pointer">M-Pesa Escrow</button>
+          <button onclick="quickSearch('How Auctions Work')" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-medium cursor-pointer">How Auctions Work</button>
+          <button onclick="quickSearch('Phone & Laptop Checks')" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-medium cursor-pointer">Phone &amp; Laptop Checks</button>
+          <button onclick="quickSearch('Seller Payouts')" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-medium cursor-pointer">Seller Payouts</button>
+          <button onclick="quickSearch('Dispute Resolution')" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white font-medium cursor-pointer">Dispute Resolution</button>
+        </div>
+      </div>
+    </div>
+  </section>
 
-            <label for="ticket-email">Email</label>
-            <input id="ticket-email" name="email" type="email" maxlength="254" required>
+  <!-- CATEGORIES -->
+  <section id="categories-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+      <div>
+        <h2 class="font-display text-xl sm:text-2xl font-bold text-[#1F2937]">Browse help by category</h2>
+        <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Select a topic to filter articles for buyers, sellers, and auction bidders.</p>
+      </div>
+      <a href="{% url 'home' %}" class="text-xs sm:text-sm font-semibold text-[#F5820D] hover:text-[#EA7600] inline-flex items-center gap-1">
+        <span>Back to marketplace</span><i data-lucide="arrow-right" class="w-4 h-4"></i>
+      </a>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5" id="category-grid"></div>
+  </section>
 
-            <label for="ticket-description">How can we help?</label>
-            <textarea id="ticket-description" name="description" maxlength="2000" rows="6" required></textarea>
-
-            <button class="solid" type="submit">Send message</button>
-            <p id="ticket-result" role="status" aria-live="polite"></p>
+  <!-- ORDER LOOKUP -->
+  <section id="order-checker-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="bg-white rounded-[20px] border border-[#E5E7EB] p-6 sm:p-8">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div class="max-w-lg">
+          <div class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B7A43] bg-[#ECFDF5] px-3 py-1 rounded-full mb-2.5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i><span>Ksoko Escrow &amp; Order Lookup</span>
+          </div>
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-[#1F2937]">Check Order or M-Pesa Status</h2>
+          <p class="text-xs sm:text-sm text-gray-500 mt-1.5 leading-relaxed">
+            Enter your Order ID or Safaricom M-Pesa transaction code to check Escrow hold status and delivery progress.
+          </p>
+          <div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-gray-400">Try sample:</span>
+            <button type="button" onclick="fillSampleLookup('KSK-2026-8841')" class="px-2.5 py-1 rounded-full bg-gray-100 hover:bg-[#FFF7ED] text-gray-700 hover:text-[#D96B00] font-mono text-[11px] font-semibold border border-gray-200 cursor-pointer">KSK-2026-8841</button>
+            <button type="button" onclick="fillSampleLookup('SL94K2M1XP')" class="px-2.5 py-1 rounded-full bg-gray-100 hover:bg-[#ECFDF5] text-gray-700 hover:text-[#1B7A43] font-mono text-[11px] font-semibold border border-gray-200 cursor-pointer">SL94K2M1XP</button>
+            <button type="button" onclick="fillSampleLookup('KSK-2026-9104')" class="px-2.5 py-1 rounded-full bg-gray-100 hover:bg-[#FFF7ED] text-gray-700 hover:text-[#D96B00] font-mono text-[11px] font-semibold border border-gray-200 cursor-pointer">KSK-2026-9104</button>
+          </div>
+        </div>
+        <form onsubmit="handleOrderLookup(event)" class="flex-1 max-w-xl">
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <div class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"><i data-lucide="search" class="w-4 h-4"></i></div>
+              <input type="text" id="lookup-code-input" placeholder="Order ID (e.g. KSK-2026-8841) or M-Pesa code" class="w-full pl-10 pr-4 py-3 rounded-full border border-[#D1D5DB] text-sm font-mono uppercase text-gray-900 placeholder:font-sans placeholder:normal-case placeholder-gray-400 focus:outline-none focus:border-[#F5820D] focus:ring-2 focus:ring-[#F5820D]/20" />
+            </div>
+            <button type="submit" class="px-6 py-3 rounded-full bg-[#1B7A43] hover:bg-[#156938] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer shrink-0">
+              <span>Check status</span>
+            </button>
+          </div>
         </form>
-    </section>
-</main>
-<script>
-    const ticketForm = document.getElementById("support-ticket-form");
-    const ticketResult = document.getElementById("ticket-result");
+      </div>
+      <div id="lookup-result-box" class="hidden mt-6 pt-6 border-t border-gray-100"></div>
+    </div>
+  </section>
 
-    ticketForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        ticketResult.textContent = "Sending...";
-        try {
-            const response = await fetch(ticketForm.action, {
-                method: "POST",
-                body: new FormData(ticketForm),
-                credentials: "same-origin",
-                headers: { "Accept": "application/json" }
-            });
-            const result = await response.json();
-            if (!response.ok || !result.ok) {
-                ticketResult.textContent = result.error || "We couldn't send your message. Please try again.";
-                return;
-            }
-            ticketResult.textContent = `Thanks — your support ticket #${result.ticket_id} has been received.`;
-            ticketForm.reset();
-        } catch (error) {
-            ticketResult.textContent = "We couldn't send your message. Please check your connection and try again.";
+  <!-- FAQ -->
+  <section id="faq-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+      <div>
+        <h2 class="font-display text-xl sm:text-2xl font-bold text-[#1F2937]">Frequently asked questions</h2>
+        <p class="text-xs sm:text-sm text-gray-500 mt-1">Guides for Computing, Phones, Auctions, Watchlist, Campaigns, My orders, and My sales on Ksoko.</p>
+      </div>
+      <div id="active-filter-banner" class="hidden items-center gap-2 bg-[#FFF7ED] border border-[#F5820D]/30 text-[#D96B00] px-4 py-1.5 rounded-full text-xs font-semibold">
+        <span id="active-filter-label">Showing: All Articles</span>
+        <button onclick="resetFilters()" class="ml-1 underline hover:text-gray-900 cursor-pointer">Reset</button>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 overflow-x-auto pb-2 mb-6 no-scrollbar" role="tablist">
+      <button data-tab="all" onclick="setAudienceTab('all')" class="audience-tab active px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap bg-[#F5820D] text-white cursor-pointer">All Topics</button>
+      <button data-tab="buyers" onclick="setAudienceTab('buyers')" class="audience-tab px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap bg-white text-gray-700 border border-[#E5E7EB] cursor-pointer">For Buyers</button>
+      <button data-tab="sellers" onclick="setAudienceTab('sellers')" class="audience-tab px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap bg-white text-gray-700 border border-[#E5E7EB] cursor-pointer">For Sellers</button>
+      <button data-tab="auctions" onclick="setAudienceTab('auctions')" class="audience-tab px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap bg-white text-gray-700 border border-[#E5E7EB] cursor-pointer">Auctions</button>
+      <button data-tab="safety" onclick="setAudienceTab('safety')" class="audience-tab px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap bg-white text-gray-700 border border-[#E5E7EB] cursor-pointer">M-Pesa &amp; Safety</button>
+    </div>
+    <div id="faq-container" class="space-y-3"></div>
+    <div id="faq-empty-state" class="hidden text-center bg-white rounded-[20px] border border-[#E5E7EB] p-10 sm:p-14">
+      <div class="w-12 h-12 rounded-full bg-[#FFF7ED] text-[#F5820D] flex items-center justify-center mx-auto mb-3"><i data-lucide="search-x" class="w-6 h-6"></i></div>
+      <h3 class="font-display text-lg font-bold text-[#1F2937]">No matching help articles found</h3>
+      <p class="text-xs sm:text-sm text-gray-500 max-w-md mx-auto mt-1 mb-5">We couldn't find articles matching your search. Reset filters or contact support.</p>
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button onclick="resetFilters()" class="px-5 py-2.5 rounded-full border border-[#D1D5DB] text-gray-700 hover:bg-gray-50 text-xs sm:text-sm font-semibold cursor-pointer">Reset filters</button>
+        <button onclick="openTicketModal()" class="px-5 py-2.5 rounded-full bg-[#F5820D] hover:bg-[#EA7600] text-white text-xs sm:text-sm font-semibold cursor-pointer">Contact support</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SUPPORT CTA -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+    <div class="rounded-[20px] border border-[#E5E7EB] bg-[#FAFAFA] p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div class="flex items-start gap-4">
+        <div class="w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#F5820D]/20 text-[#F5820D] flex items-center justify-center shrink-0"><i data-lucide="headphones" class="w-6 h-6"></i></div>
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <h3 class="font-display text-lg sm:text-xl font-bold text-[#1F2937]">Still need help with an order or auction?</h3>
+            <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B7A43] bg-[#ECFDF5] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#1B7A43]"></span> Online</span>
+          </div>
+          <p class="text-xs sm:text-sm text-gray-600 max-w-xl">Our support team is available 7 days a week (7:00 AM – 10:00 PM EAT) to help with M-Pesa escrow holds, phone &amp; laptop checks, or seller payouts.</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 shrink-0 w-full md:w-auto">
+        <button onclick="copySupportEmail('{{ support_email|escapejs }}')" class="flex-1 md:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-full bg-white hover:bg-gray-50 text-gray-700 border border-[#D1D5DB] text-xs sm:text-sm font-semibold cursor-pointer">
+          <i data-lucide="copy" class="w-3.5 h-3.5 text-gray-500"></i>
+          <span>{{ support_email }}</span>
+        </button>
+        <button onclick="openTicketModal()" class="flex-1 md:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#F5820D] hover:bg-[#EA7600] text-white text-xs sm:text-sm font-semibold cursor-pointer">Open a support ticket</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-[#E5E7EB] bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-8 border-b border-[#F3F4F6]">
+        <a href="{% url 'home' %}" class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-[9px] bg-[#F5820D] flex items-center justify-center text-white">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l1 12H5L6 7z" /><path d="M9 7V5a3 3 0 0 1 6 0v2" /></svg>
+          </div>
+          <span class="font-display text-xl font-extrabold tracking-tight text-[#1F2937] lowercase">ksoko</span>
+          <span class="text-xs text-gray-400 ml-1">&bull; Buy and sell almost anything</span>
+        </a>
+        <div class="flex flex-wrap items-center gap-5 text-xs sm:text-sm text-gray-600">
+          <a href="{% url 'listing_list' %}?category=computing" class="hover:text-[#F5820D]">Computing</a>
+          <a href="{% url 'listing_list' %}?category=phones" class="hover:text-[#F5820D]">Phones</a>
+          <a href="{% url 'listing_list' %}?type=auction" class="hover:text-[#F5820D]">Auctions</a>
+          <a href="{% url 'sell' %}" class="hover:text-[#F5820D]">Sell an item</a>
+          {% if user.is_staff %}
+            <a href="{% url 'dashboard' %}" class="hover:text-[#F5820D]">Dashboard</a>
+          {% endif %}
+          <button onclick="openTicketModal()" class="hover:text-[#F5820D] cursor-pointer">Support chat</button>
+        </div>
+      </div>
+      <div class="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-gray-500">
+        <p>&copy; {% now "Y" %} ksoko. All rights reserved.</p>
+        <div class="flex items-center gap-4">
+          <span class="inline-flex items-center gap-1.5 text-[#1B7A43] font-medium"><span class="w-2 h-2 rounded-full bg-[#1B7A43]"></span> M-Pesa Escrow Operational</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Floating Contact us -->
+  <button onclick="openTicketModal()" aria-label="Contact us" class="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2.5 px-5 py-3 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.98] text-white text-sm font-semibold shadow-lg shadow-blue-600/30 cursor-pointer">
+    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+    <span>Contact us</span>
+  </button>
+
+  <!-- Ticket Modal -->
+  <div id="ticket-modal" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+    <div class="fixed inset-0 bg-black/50 backdrop-blur-xs" onclick="closeTicketModal()"></div>
+    <div class="flex min-h-full items-center justify-center p-4 sm:p-6">
+      <div class="relative w-full max-w-lg transform overflow-hidden rounded-[20px] bg-white text-left shadow-2xl border border-[#E5E7EB]">
+        <div class="bg-[#FFF7ED] px-6 py-4 border-b border-[#E5E7EB] flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-[9px] bg-[#F5820D] text-white flex items-center justify-center"><i data-lucide="message-square" class="w-4 h-4"></i></div>
+            <div>
+              <h3 class="font-display text-base font-bold text-[#1F2937]">Ksoko Support Chat &amp; Ticket</h3>
+              <p class="text-xs text-gray-600">Typical reply under 10 mins</p>
+            </div>
+          </div>
+          <button onclick="closeTicketModal()" class="p-1.5 rounded-full text-gray-500 hover:text-gray-800 hover:bg-black/5 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form id="support-ticket-form" method="POST" action="{% url 'submit_ticket' %}" onsubmit="handleTicketSubmit(event)" class="p-6 space-y-4">
+          {% csrf_token %}
+          <div>
+            <label for="ticket-category" class="block text-xs font-semibold text-gray-700 mb-1.5">How can we help? *</label>
+            <select id="ticket-category" name="category" required class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] bg-white text-sm text-gray-900 focus:outline-none focus:border-[#F5820D]">
+              <option value="M-Pesa Payments & Escrow">M-Pesa Payments &amp; Escrow Hold</option>
+              <option value="Buying & Orders">Buying, Cart &amp; My Orders</option>
+              <option value="Auctions & Bidding">Auctions, Bids &amp; Reserve Prices</option>
+              <option value="Selling & Campaigns">Selling, My Listings &amp; Campaigns</option>
+              <option value="Delivery & Safe Meetups">Delivery &amp; Safe Meetups</option>
+              <option value="Account, Watchlist & Disputes">Disputes, Returns &amp; Seller Ratings</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="ticket-order-id" class="block text-xs font-semibold text-gray-700 mb-1.5">Order ID <span class="text-gray-400 font-normal">(Optional)</span></label>
+              <input type="text" id="ticket-order-id" name="order_number" placeholder="e.g. KSK-2026-8841" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] text-sm font-mono uppercase text-gray-900 placeholder:font-sans placeholder:normal-case placeholder-gray-400 focus:outline-none focus:border-[#F5820D]" />
+            </div>
+            <div>
+              <label for="ticket-mpesa-code" class="block text-xs font-semibold text-gray-700 mb-1.5">M-Pesa Receipt Code <span class="text-gray-400 font-normal">(Optional)</span></label>
+              <input type="text" id="ticket-mpesa-code" name="mpesa_receipt" placeholder="e.g. SL94K2M1XP" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] text-sm font-mono uppercase text-gray-900 placeholder:font-sans placeholder:normal-case placeholder-gray-400 focus:outline-none focus:border-[#F5820D]" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="ticket-phone" class="block text-xs font-semibold text-gray-700 mb-1.5">Phone Number *</label>
+              <input type="tel" id="ticket-phone" name="phone_number" required placeholder="0712 345 678" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#F5820D]" />
+            </div>
+            <div>
+              <label for="ticket-email" class="block text-xs font-semibold text-gray-700 mb-1.5">Email Address *</label>
+              <input type="email" id="ticket-email" name="email" required placeholder="annest@example.com" value="{{ user.email|default:'' }}" class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#F5820D]" />
+            </div>
+          </div>
+          <div>
+            <label for="ticket-description" class="block text-xs font-semibold text-gray-700 mb-1.5">Message *</label>
+            <textarea id="ticket-description" name="description" rows="3" required placeholder="Tell us about your listing, auction bid, or M-Pesa payment..." class="w-full px-3.5 py-2.5 rounded-xl border border-[#D1D5DB] text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#F5820D]"></textarea>
+          </div>
+          <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-gray-100">
+            <button type="button" onclick="closeTicketModal()" class="px-5 py-2.5 rounded-full border border-[#D1D5DB] text-gray-700 hover:bg-gray-50 text-xs sm:text-sm font-semibold cursor-pointer">Cancel</button>
+            <button type="submit" class="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#F5820D] hover:bg-[#EA7600] text-white text-xs sm:text-sm font-semibold cursor-pointer">
+              <span>Send message</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast-notification" class="fixed bottom-20 right-5 z-50 transform translate-y-16 opacity-0 pointer-events-none transition-all duration-300 max-w-sm w-full bg-[#1F2937] text-white px-4 py-3.5 rounded-2xl shadow-xl flex items-start gap-3">
+    <div class="w-5 h-5 rounded-full bg-[#1B7A43] text-white flex items-center justify-center shrink-0 mt-0.5"><i data-lucide="check" class="w-3.5 h-3.5"></i></div>
+    <div class="flex-1 text-xs sm:text-sm font-medium leading-snug" id="toast-message">Done.</div>
+  </div>
+
+  <!-- JS: everything from the original, with the two changes below -->
+  <script>
+    // ---------- Cookie helper for CSRF fetch ----------
+    function getCookie(name) {
+      let v = null;
+      if (document.cookie && document.cookie !== '') {
+        for (const c of document.cookie.split(';')) {
+          const t = c.trim();
+          if (t.startsWith(name + '=')) { v = decodeURIComponent(t.slice(name.length + 1)); break; }
         }
+      }
+      return v;
+    }
+
+    const CATEGORIES = [
+      { id:'buying', title:'Buying & Orders', description:'Using your Cart, checkout steps, tracking My orders, and order cancellations.', icon:'shopping-bag', iconBg:'bg-[#FFF7ED] text-[#F5820D]', articleCount:2 },
+      { id:'mpesa', title:'M-Pesa Payments & Escrow', description:'STK Push prompts, Daraja receipt sync, Escrow protection & fund release.', icon:'smartphone', iconBg:'bg-[#ECFDF5] text-[#1B7A43]', articleCount:3 },
+      { id:'auctions', title:'Auctions & Bidding', description:'How live Ksoko auctions work, placing bids, reserve prices & winning items.', icon:'gavel', iconBg:'bg-[#FFF7ED] text-[#F5820D]', articleCount:2 },
+      { id:'selling', title:'Selling & Campaigns', description:'Listing phones & computing gear, My listings, Campaigns & Seller Dashboard.', icon:'store', iconBg:'bg-[#ECFDF5] text-[#1B7A43]', articleCount:2 },
+      { id:'delivery', title:'Delivery & Safe Meetups', description:'Courier shipping across Kenya, Nairobi meetup hubs & inspecting devices.', icon:'truck', iconBg:'bg-[#FFF7ED] text-[#F5820D]', articleCount:2 },
+      { id:'account', title:'Account, Watchlist & Disputes', description:'Managing Watchlist alerts, seller ratings, returns & buyer protection claims.', icon:'shield-check', iconBg:'bg-[#ECFDF5] text-[#1B7A43]', articleCount:2 },
+    ];
+
+    const SAMPLE_LOOKUPS = {
+      'KSK-2026-8841': { orderId:'KSK-2026-8841', mpesaCode:'SL94K2M1XP', item:'Apple iPhone 13 (128GB, Midnight - Grade A)', amount:'KES 58,500', status:'Escrow Held • Out for Delivery', badgeClass:'bg-[#ECFDF5] text-[#1B7A43] border-[#1B7A43]/25', details:'M-Pesa payment verified. Parcel dispatched via G4S Courier. Funds stay safely in Ksoko Escrow until you confirm delivery.' },
+      'SL94K2M1XP': { orderId:'KSK-2026-8841', mpesaCode:'SL94K2M1XP', item:'Apple iPhone 13 (128GB, Midnight - Grade A)', amount:'KES 58,500', status:'M-Pesa Receipt Verified', badgeClass:'bg-[#ECFDF5] text-[#1B7A43] border-[#1B7A43]/25', details:'Safaricom receipt SL94K2M1XP is confirmed and locked in Ksoko Escrow for Order KSK-2026-8841.' },
+      'KSK-2026-9104': { orderId:'KSK-2026-9104', mpesaCode:'SL98P7R4QW', item:'HP EliteBook 840 G7 + 65W USB-C Charger', amount:'KES 42,000', status:'Ready for Safe Meetup', badgeClass:'bg-[#FFF7ED] text-[#D96B00] border-[#F5820D]/30', details:'Escrow funded. Scheduled for physical inspection at Sarit Centre Safe Meetup Zone. Confirm delivery in My orders after testing.' },
+    };
+
+    const FAQ_ARTICLES = [
+      { id:'faq-1', category:'mpesa', audience:'safety', tags:['M-Pesa Escrow','Buying & Orders'], question:'How does M-Pesa Express & Escrow protection work on Ksoko?', answer:'<p class="mb-2">When you check out from your <strong>Cart</strong> on Ksoko, you receive an instant <strong>M-Pesa Express (STK Push)</strong> prompt on your phone.</p><ul class="list-disc pl-5 space-y-1 text-gray-600"><li><strong>Protected Hold:</strong> Your payment is held safely in <strong>Ksoko Escrow</strong>—never paid directly to the seller upfront.</li><li><strong>Inspect First:</strong> Funds are only released to the seller\'s M-Pesa after you receive, inspect, and confirm your item in <strong>My orders</strong>.</li></ul>' },
+      { id:'faq-2', category:'auctions', audience:'auctions', tags:['How Auctions Work','Watchlist'], question:'How do live Auctions and bidding work on Ksoko?', answer:'<p class="mb-2">Click <strong>Auctions</strong> in the top bar to browse time-limited listings where buyers bid competitively:</p><ul class="list-disc pl-5 space-y-1 text-gray-600"><li><strong>Placing a Bid:</strong> Enter an amount equal to or higher than the minimum bid increment. Add items to your <strong>Watchlist</strong> to track countdowns.</li><li><strong>Winning & Checkout:</strong> If you are the highest bidder when the timer hits zero (and any reserve price is met), you have 24 hours to complete M-Pesa Escrow payment from <strong>My orders</strong>.</li></ul>' },
+      { id:'faq-3', category:'delivery', audience:'buyers', tags:['Phone & Laptop Checks','Computing & Phones'], question:'What should I check when buying Computing or Phones before releasing Escrow?', answer:'<p class="mb-2">Before tapping <em>"Confirm Delivery"</em> in <strong>My orders</strong>, verify these key details:</p><ul class="list-disc pl-5 space-y-1 text-gray-600"><li><strong>Smartphones:</strong> Dial <code>*#06#</code> to confirm the IMEI matches the listing, check battery health, and confirm iCloud / Google FRP accounts are signed out.</li><li><strong>Laptops & Chargers:</strong> Verify RAM/SSD specs, screen condition, keyboard keys, and confirm the charger wattage/pin matches your laptop.</li></ul>' },
+      { id:'faq-4', category:'selling', audience:'sellers', tags:['Seller Payouts','Campaigns'], question:'How do I list an item, run Campaigns, and track My sales?', answer:'<p class="mb-2">Click the orange <strong>Sell an item</strong> button in the header to publish a fixed-price listing or an auction:</p><ul class="list-disc pl-5 space-y-1 text-gray-600"><li><strong>My listings & Campaigns:</strong> Manage active stock, edit prices, or boost visibility using <strong>Campaigns</strong> from your top navigation bar.</li><li><strong>My sales & Dashboard:</strong> Monitor incoming orders, add courier tracking details, and view M-Pesa Escrow payouts in real time.</li></ul>' },
+      { id:'faq-5', category:'mpesa', audience:'sellers', tags:['Seller Payouts','M-Pesa Escrow'], question:'When do sellers receive their M-Pesa payout after a sale?', answer:'<p>Once the buyer receives the item and confirms delivery in <strong>My orders</strong>, Ksoko Escrow disburses the payout directly to the seller\'s registered M-Pesa number within minutes. If a tracked delivery is not disputed within 48 hours of arrival, funds release automatically.</p>' },
+      { id:'faq-6', category:'account', audience:'buyers', tags:['Dispute Resolution','M-Pesa Escrow'], question:'How do I open a dispute or request a refund if an item is not as described?', answer:'<p>Do <strong>not</strong> confirm delivery if an item arrives damaged, counterfeit, or different from the listing. Open <strong>My orders</strong> within <strong>48 hours</strong> of delivery and click <strong>Open Dispute</strong>, or use the blue <strong>Contact us</strong> button with your Order ID. Ksoko freezes Escrow funds while reviewing your evidence and refunds your M-Pesa upon return.</p>' },
+      { id:'faq-7', category:'delivery', audience:'buyers', tags:['Safe Meetups','Buying & Orders'], question:'How do Safe Meetups and countrywide courier deliveries work?', answer:'<p>For local pickups in Nairobi, Nanyuki, Mombasa, Kisumu, or Nakuru, arrange meetups at busy public malls or security-monitored hubs during daylight hours. For upcountry deliveries, sellers ship via trusted couriers (G4S, Wells Fargo, Fargo) and share the waybill in <strong>Support chat</strong> or order messages.</p>' },
+      { id:'faq-8', category:'account', audience:'safety', tags:['Watchlist','Seller Ratings'], question:'How do Watchlist notifications and seller ratings work?', answer:'<p>Click the heart icon on any listing to save it to your <strong>Watchlist</strong> for quick access and auction updates. After every completed order, buyers and sellers rate each other—helping the Ksoko community buy and sell from sellers you can rate and trust.</p>' },
+    ];
+
+    let state = {
+      searchQuery:'', selectedCategory:null, selectedAudience:'all',
+      openFaqIds:new Set(['faq-1','faq-2']), helpfulVotes:{},
+      helpfulCounts:{ 'faq-1':{yes:148,no:2},'faq-2':{yes:112,no:1},'faq-3':{yes:194,no:3},'faq-4':{yes:87,no:2},'faq-5':{yes:103,no:1},'faq-6':{yes:95,no:1},'faq-7':{yes:121,no:2},'faq-8':{yes:74,no:0} }
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      renderCategories(); renderFaqs(); setupSearchListeners(); lucide.createIcons();
     });
-</script>
-{% endblock %}
+
+    function renderCategories() {
+      const grid = document.getElementById('category-grid');
+      grid.innerHTML = CATEGORIES.map(cat => {
+        const isSelected = state.selectedCategory === cat.id;
+        return `
+          <button onclick="selectCategory('${cat.id}')" class="text-left group rounded-[18px] p-5 sm:p-6 transition-all duration-200 border cursor-pointer flex flex-col justify-between ${isSelected ? 'bg-[#FFF7ED] border-[#F5820D] ring-2 ring-[#F5820D]/20 shadow-sm' : 'bg-white border-[#E5E7EB] hover:border-[#F5820D] hover:shadow-md'}">
+            <div>
+              <div class="flex items-center justify-between mb-4">
+                <div class="w-11 h-11 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105 ${cat.iconBg}">
+                  <i data-lucide="${cat.icon}" class="w-5 h-5"></i>
+                </div>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${isSelected ? 'bg-[#F5820D] text-white' : 'bg-gray-100 text-gray-600'}">${cat.articleCount} guides</span>
+              </div>
+              <h3 class="font-display text-base sm:text-lg font-bold text-[#1F2937] group-hover:text-[#F5820D] transition-colors">${cat.title}</h3>
+              <p class="text-xs sm:text-sm text-gray-500 mt-1.5 leading-relaxed">${cat.description}</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs font-semibold">
+              <span class="${isSelected ? 'text-[#D96B00]' : 'text-[#F5820D]'}">${isSelected ? 'Showing articles below' : 'View articles'}</span>
+              <i data-lucide="arrow-right" class="w-4 h-4 text-[#F5820D] transition-transform group-hover:translate-x-1"></i>
+            </div>
+          </button>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function handleHeaderCategoryChange(catId) {
+      state.selectedCategory = catId || null; state.selectedAudience = 'all';
+      updateTabStyles(); renderCategories(); renderFaqs();
+      if (catId) document.getElementById('faq-section').scrollIntoView({behavior:'smooth'});
+    }
+
+    function fillSampleLookup(code) { document.getElementById('lookup-code-input').value = code; runOrderLookup(code); }
+    function handleOrderLookup(e) { e.preventDefault(); runOrderLookup(document.getElementById('lookup-code-input').value); }
+
+    function runOrderLookup(rawCode) {
+      const resultBox = document.getElementById('lookup-result-box');
+      const code = (rawCode || '').trim().toUpperCase();
+      if (!code) { showToast('Please enter an Order ID (e.g. KSK-2026-8841) or M-Pesa code.'); return; }
+      const record = SAMPLE_LOOKUPS[code];
+      resultBox.classList.remove('hidden');
+      if (record) {
+        resultBox.innerHTML = `
+          <div class="rounded-2xl bg-[#FAFAFA] border border-[#E5E7EB] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-[#1F2937] text-white">${record.orderId}</span>
+                <span class="font-mono text-xs font-semibold px-2.5 py-1 rounded-full bg-white border border-gray-200 text-gray-700">M-Pesa: ${record.mpesaCode}</span>
+                <span class="text-xs font-semibold px-2.5 py-1 rounded-full border ${record.badgeClass}">${record.status}</span>
+              </div>
+              <h4 class="text-sm sm:text-base font-bold text-[#1F2937]">${record.item} &mdash; <span class="text-[#1B7A43]">${record.amount}</span></h4>
+              <p class="text-xs sm:text-sm text-gray-600 leading-relaxed">${record.details}</p>
+            </div>
+            <div class="shrink-0 flex flex-wrap gap-2">
+              <a href="{% url 'my_orders' %}" class="px-4 py-2 rounded-full bg-[#1B7A43] hover:bg-[#156938] text-white text-xs font-semibold">Open in My orders</a>
+              <button onclick="openTicketModal('M-Pesa Payments & Escrow', '${record.orderId}', '${record.mpesaCode}')" class="px-4 py-2 rounded-full bg-white hover:bg-gray-50 text-gray-700 border border-[#D1D5DB] text-xs font-semibold cursor-pointer">Get help</button>
+            </div>
+          </div>`;
+      } else {
+        resultBox.innerHTML = `
+          <div class="rounded-2xl bg-[#FFF7ED] border border-[#F5820D]/30 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h4 class="text-sm font-bold text-[#1F2937]">No sample record found for "${escapeHtml(code)}"</h4>
+              <p class="text-xs text-gray-600 mt-1">Check <strong>My orders</strong> on Ksoko or send this code to our support team to verify your M-Pesa payment.</p>
+            </div>
+            <button onclick="openTicketModal('M-Pesa Payments & Escrow', '', '${escapeHtml(code)}')" class="shrink-0 px-4 py-2 rounded-full bg-[#F5820D] hover:bg-[#EA7600] text-white text-xs font-semibold cursor-pointer">Verify via Support</button>
+          </div>`;
+      }
+      lucide.createIcons();
+    }
+
+    function getFilteredFaqs() {
+      return FAQ_ARTICLES.filter(item => {
+        if (state.selectedCategory && item.category !== state.selectedCategory) return false;
+        if (state.selectedAudience !== 'all' && item.audience !== state.selectedAudience) return false;
+        if (state.searchQuery.trim() !== '') {
+          const q = state.searchQuery.toLowerCase();
+          return item.question.toLowerCase().includes(q) || item.answer.toLowerCase().includes(q) || item.tags.some(t => t.toLowerCase().includes(q));
+        }
+        return true;
+      });
+    }
+
+    function renderFaqs() {
+      const container = document.getElementById('faq-container');
+      const emptyState = document.getElementById('faq-empty-state');
+      const filterBanner = document.getElementById('active-filter-banner');
+      const filterLabel = document.getElementById('active-filter-label');
+      const filtered = getFilteredFaqs();
+      if (state.selectedCategory || state.searchQuery.trim() !== '') {
+        filterBanner.classList.remove('hidden'); filterBanner.classList.add('inline-flex');
+        const parts = [];
+        if (state.selectedCategory) { const co = CATEGORIES.find(c=>c.id===state.selectedCategory); if(co) parts.push(co.title); }
+        if (state.searchQuery.trim() !== '') parts.push(`"${state.searchQuery}"`);
+        filterLabel.textContent = `${parts.join(' • ')} (${filtered.length})`;
+      } else { filterBanner.classList.add('hidden'); filterBanner.classList.remove('inline-flex'); }
+      if (filtered.length === 0) { container.innerHTML=''; emptyState.classList.remove('hidden'); lucide.createIcons(); return; }
+      emptyState.classList.add('hidden');
+      container.innerHTML = filtered.map(faq => {
+        const isOpen = state.openFaqIds.has(faq.id);
+        const catObj = CATEGORIES.find(c=>c.id===faq.category);
+        const vote = state.helpfulVotes[faq.id];
+        const counts = state.helpfulCounts[faq.id] || {yes:10,no:0};
+        return `
+          <div class="accordion-item ${isOpen ? 'open border-[#F5820D]' : 'border-[#E5E7EB] hover:border-gray-300'} bg-white rounded-2xl border transition-all duration-200">
+            <button onclick="toggleFaq('${faq.id}')" aria-expanded="${isOpen}" class="w-full text-left px-5 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4 cursor-pointer">
+              <div class="space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-600">${catObj?catObj.title:'General'}</span>
+                  ${faq.tags.slice(0,2).map(t=>`<span class="text-[11px] font-medium text-[#1B7A43] bg-[#ECFDF5] px-2.5 py-0.5 rounded-full">${t}</span>`).join('')}
+                </div>
+                <h3 class="font-display text-sm sm:text-base font-bold text-[#1F2937] leading-snug">${faq.question}</h3>
+              </div>
+              <div class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center shrink-0 text-gray-600"><i data-lucide="chevron-down" class="accordion-chevron w-4 h-4"></i></div>
+            </button>
+            <div class="accordion-content"><div class="accordion-inner">
+              <div class="px-5 sm:px-6 pb-5 pt-1 border-t border-gray-100 text-xs sm:text-sm text-gray-600 leading-relaxed">
+                ${faq.answer}
+                <div class="mt-4 pt-3.5 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="text-xs font-medium text-gray-500">Was this helpful?</span>
+                    <button onclick="rateHelpful('${faq.id}','yes')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer ${vote==='yes'?'border-[#1B7A43] bg-[#ECFDF5] text-[#1B7A43]':'border-gray-200 hover:border-[#1B7A43] hover:text-[#1B7A43] text-gray-700'}"><i data-lucide="thumbs-up" class="w-3 h-3"></i><span>Yes (${counts.yes})</span></button>
+                    <button onclick="rateHelpful('${faq.id}','no')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold cursor-pointer ${vote==='no'?'border-red-500 bg-red-50 text-red-700':'border-gray-200 hover:border-red-400 hover:text-red-600 text-gray-700'}"><i data-lucide="thumbs-down" class="w-3 h-3"></i><span>No (${counts.no})</span></button>
+                  </div>
+                  <button onclick="openTicketModal('${catObj?catObj.title:''}')" class="text-xs font-semibold text-[#F5820D] hover:underline cursor-pointer">Need more help? Contact us &rarr;</button>
+                </div>
+              </div>
+            </div></div>
+          </div>`;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function toggleFaq(id) { if (state.openFaqIds.has(id)) state.openFaqIds.delete(id); else state.openFaqIds.add(id); renderFaqs(); }
+    function rateHelpful(id, v) { const prev=state.helpfulVotes[id]; if(prev===v) return; if(prev) state.helpfulCounts[id][prev]=Math.max(0,state.helpfulCounts[id][prev]-1); state.helpfulVotes[id]=v; state.helpfulCounts[id][v]+=1; renderFaqs(); showToast(v==='yes'?'Thanks for your feedback!':'Thanks! Click "Contact us" if you need more help.'); }
+    function selectCategory(id) { state.selectedCategory = state.selectedCategory===id?null:id; state.selectedAudience='all'; const s=document.getElementById('search-category-select'); if(s) s.value=state.selectedCategory||''; updateTabStyles(); renderCategories(); renderFaqs(); document.getElementById('faq-section').scrollIntoView({behavior:'smooth'}); }
+    function setAudienceTab(a) { state.selectedAudience=a; updateTabStyles(); renderFaqs(); }
+    function updateTabStyles() { document.querySelectorAll('.audience-tab').forEach(b=>{ const m=b.dataset.tab===state.selectedAudience; b.className = m?'audience-tab active px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap bg-[#F5820D] text-white cursor-pointer':'audience-tab px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap bg-white text-gray-700 border border-[#E5E7EB] cursor-pointer'; }); }
+
+    function setupSearchListeners() {
+      const input = document.getElementById('hero-search-input');
+      const box = document.getElementById('search-suggestions');
+      const clr = document.getElementById('clear-search-btn');
+      input.addEventListener('input', e => {
+        const v = e.target.value; state.searchQuery = v;
+        if (v.trim().length > 0) { clr.classList.remove('hidden'); renderAutocompleteSuggestions(v.trim()); }
+        else { clr.classList.add('hidden'); box.classList.add('hidden'); }
+        renderFaqs();
+      });
+      input.addEventListener('focus', () => { if (input.value.trim().length > 0) renderAutocompleteSuggestions(input.value.trim()); });
+      document.addEventListener('click', e => { if (!input.contains(e.target) && !box.contains(e.target)) box.classList.add('hidden'); });
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { box.classList.add('hidden'); triggerSearchScroll(); } });
+    }
+
+    function renderAutocompleteSuggestions(q) {
+      const box = document.getElementById('search-suggestions');
+      const lq = q.toLowerCase();
+      const matches = FAQ_ARTICLES.filter(i => i.question.toLowerCase().includes(lq) || i.answer.toLowerCase().includes(lq) || i.tags.some(t=>t.toLowerCase().includes(lq))).slice(0,4);
+      if (matches.length === 0) {
+        box.innerHTML = `<div class="p-4 text-xs sm:text-sm text-gray-500 flex items-center justify-between"><span>No articles for "<strong>${escapeHtml(q)}</strong>"</span><button onclick="openTicketModal()" class="text-[#F5820D] font-semibold hover:underline cursor-pointer">Contact us</button></div>`;
+      } else {
+        box.innerHTML = matches.map(m => { const c=CATEGORIES.find(x=>x.id===m.category); return `<button onclick="selectSuggestion('${m.id}')" class="w-full text-left px-4 py-3 hover:bg-[#FFF7ED] transition-colors flex items-start gap-3 cursor-pointer"><i data-lucide="file-text" class="w-4 h-4 text-[#F5820D] shrink-0 mt-0.5"></i><div><p class="text-xs sm:text-sm font-semibold text-[#1F2937] line-clamp-1">${m.question}</p><span class="text-[11px] text-gray-400">${c?c.title:'Help Centre'}</span></div></button>`; }).join('');
+      }
+      box.classList.remove('hidden'); lucide.createIcons();
+    }
+
+    function selectSuggestion(id) { document.getElementById('search-suggestions').classList.add('hidden'); state.selectedCategory=null; state.selectedAudience='all'; state.openFaqIds.add(id); updateTabStyles(); renderCategories(); renderFaqs(); document.getElementById('faq-section').scrollIntoView({behavior:'smooth'}); }
+    function quickSearch(topic) { const i=document.getElementById('hero-search-input'), c=document.getElementById('clear-search-btn'); i.value=topic; state.searchQuery=topic; state.selectedCategory=null; state.selectedAudience='all'; c.classList.remove('hidden'); updateTabStyles(); renderCategories(); renderFaqs(); const m=getFilteredFaqs(); if(m.length>0){ state.openFaqIds.add(m[0].id); renderFaqs(); } triggerSearchScroll(); }
+    function clearSearch() { document.getElementById('hero-search-input').value=''; state.searchQuery=''; document.getElementById('clear-search-btn').classList.add('hidden'); document.getElementById('search-suggestions').classList.add('hidden'); renderFaqs(); }
+    function triggerSearchScroll() { document.getElementById('faq-section').scrollIntoView({behavior:'smooth'}); }
+    function resetFilters() { state.searchQuery=''; state.selectedCategory=null; state.selectedAudience='all'; document.getElementById('hero-search-input').value=''; document.getElementById('clear-search-btn').classList.add('hidden'); document.getElementById('search-suggestions').classList.add('hidden'); const s=document.getElementById('search-category-select'); if(s) s.value=''; updateTabStyles(); renderCategories(); renderFaqs(); }
+
+    function openTicketModal(preselectedCategory='', orderId='', mpesaCode='') {
+      const modal = document.getElementById('ticket-modal');
+      const sel = document.getElementById('ticket-category');
+      const oi = document.getElementById('ticket-order-id');
+      const mi = document.getElementById('ticket-mpesa-code');
+      if (preselectedCategory) { for (let i=0;i<sel.options.length;i++) { if (sel.options[i].value.toLowerCase().includes(preselectedCategory.toLowerCase())) { sel.selectedIndex=i; break; } } }
+      if (orderId) oi.value = orderId;
+      if (mpesaCode) mi.value = mpesaCode;
+      modal.classList.remove('hidden'); document.body.style.overflow='hidden'; lucide.createIcons();
+    }
+
+    function closeTicketModal() { document.getElementById('ticket-modal').classList.add('hidden'); document.body.style.overflow=''; }
+
+    // ---------- REAL ticket submission (was a toast-only mock) ----------
+    async function handleTicketSubmit(e) {
+      e.preventDefault();
+      const form = e.target;
+      const formData = new FormData(form);
+      try {
+        const res = await fetch("{% url 'submit_ticket' %}", {
+          method: 'POST',
+          headers: { 'X-CSRFToken': getCookie('csrftoken') || formData.get('csrfmiddlewaretoken') },
+          body: formData,
+        });
+        const data = await res.json();
+        if (data.ok) {
+          const email = formData.get('email');
+          closeTicketModal(); form.reset();
+          showToast(`Support ticket #${data.ticket_id} created. We'll reply to ${email} shortly.`);
+        } else {
+          showToast(data.error || 'Could not send. Please try again.');
+        }
+      } catch (err) {
+        showToast('Network error. Please try again.');
+      }
+    }
+
+    function copySupportEmail(email) {
+      const t = document.createElement('input'); t.value = email; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); showToast(`Copied ${email}`); } catch { showToast(`Email: ${email}`); }
+      document.body.removeChild(t);
+    }
+
+    let toastTimeout;
+    function showToast(m) {
+      const t = document.getElementById('toast-notification');
+      document.getElementById('toast-message').textContent = m;
+      t.classList.remove('translate-y-16','opacity-0','pointer-events-none');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => t.classList.add('translate-y-16','opacity-0','pointer-events-none'), 4000);
+    }
+
+    function escapeHtml(str) { const d = document.createElement('div'); d.textContent = str; return d.innerHTML; }
+  </script>
+</body>
+</html>
