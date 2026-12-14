@@ -276,13 +276,23 @@ class Order(models.Model):
     delivery_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=12, decimal_places=2)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
-    
+
     # Shipping Tracking Fields
     shipped_at = models.DateTimeField(null=True, blank=True)
     buyer_confirmed_delivery = models.BooleanField(default=False)
     buyer_confirmed_at = models.DateTimeField(null=True, blank=True)
     seller_confirmed_delivery = models.BooleanField(default=False)
     seller_confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    # Tracking number system
+    tracking_number = models.CharField(
+        max_length=20, unique=True, null=True, blank=True, db_index=True,
+        help_text="Auto-generated tracking code shown to both buyer and seller.",
+    )
+    waybill_number = models.CharField(
+        max_length=50, blank=True,
+        help_text="Courier waybill (G4S, Wells Fargo, Fargo, etc.) — entered by seller when shipping.",
+    )
 
     class Meta:
         ordering = ["-created_at"]
@@ -291,16 +301,36 @@ class Order(models.Model):
         self.total = self.amount + self.delivery_fee
         if not self.title:
             self.title = self.listing.title
+        if not self.tracking_number:
+            self.tracking_number = self._generate_tracking_number()
         super().save(*args, **kwargs)
+
+    @staticmethod
+    def _generate_tracking_number():
+        """KSK-YYMMDD-XXXXXX with unambiguous chars (no 0/O, 1/I/L)."""
+        from django.utils.crypto import get_random_string
+
+        alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+        date_part = timezone.now().strftime("%y%m%d")
+        for _ in range(5):
+            candidate = f"KSK-{date_part}-{get_random_string(6, alphabet)}"
+            if not Order.objects.filter(tracking_number=candidate).exists():
+                return candidate
+        return f"KSK-{date_part}-{uuid.uuid4().hex[:6].upper()}"
 
     def __str__(self):
         return f"Order #{self.pk}: {self.title}"
-    
-    def mark_shipped(self):
+
+    def mark_shipped(self, waybill=""):
+        """Mark the order as shipped. Optionally store a courier waybill number."""
         if self.status in [self.Status.PROCESSING, self.Status.PENDING, self.Status.UNPAID]:
             self.status = self.Status.SHIPPED
             self.shipped_at = timezone.now()
-            self.save(update_fields=["status", "shipped_at"])
+            fields = ["status", "shipped_at"]
+            if waybill and waybill.strip():
+                self.waybill_number = waybill.strip()[:50]
+                fields.append("waybill_number")
+            self.save(update_fields=fields)
             return True
         return False
 
@@ -314,22 +344,22 @@ class Order(models.Model):
         elif role == 'buyer':
             self.buyer_confirmed_delivery = True
             self.buyer_confirmed_at = now
-        
+
         # If both have confirmed, mark as COMPLETED
         if self.buyer_confirmed_delivery and self.seller_confirmed_delivery:
             self.status = self.Status.COMPLETED
             self.completed_at = now
-            
+
             # Trigger business limit evaluation
             if hasattr(self.seller, "security"):
                 self.seller.security.evaluate_business_status()
         else:
             # If only one confirms, it's awaiting the other
             self.status = self.Status.AWAITING_BUYER
-            
+
         self.save(update_fields=[
-            "status", "completed_at", 
-            "buyer_confirmed_delivery", "buyer_confirmed_at", 
+            "status", "completed_at",
+            "buyer_confirmed_delivery", "buyer_confirmed_at",
             "seller_confirmed_delivery", "seller_confirmed_at"
         ])
         return self.status == self.Status.COMPLETED
@@ -529,7 +559,7 @@ class Payment(models.Model):
         self.status = self.Status.CONFIRMED
         self.confirmed_at, self.confirmed_by = now, staff
         self.save(update_fields=["status", "confirmed_at", "confirmed_by", "note"])
-        
+
         # Orders move to PROCESSING (not COMPLETED) until delivery is confirmed by both parties
         self.orders.update(status=Order.Status.PROCESSING)
         self.listing_fees.update(status="paid", paid_at=now)
@@ -546,10 +576,10 @@ class Payment(models.Model):
             else:
                 order.status = Order.Status.CANCELLED
                 order.save(update_fields=["status"])
-                
+
                 if hasattr(order.seller, "security"):
                     order.seller.security.evaluate_business_status()
-                
+
                 listing = Listing.objects.select_for_update().get(pk=order.listing_id)
                 listing.quantity += order.quantity
                 if listing.status == Listing.Status.SOLD:
@@ -783,7 +813,7 @@ class AccountSecurity(models.Model):
     business_reg_number = models.CharField(max_length=50, blank=True, help_text="Company Reg No or KRA PIN")
 
     is_potential_fraud = models.BooleanField(
-        default=False, 
+        default=False,
         help_text="Flagged if multiple accounts hit business limits from the same IP."
     )
 
@@ -806,10 +836,10 @@ class AccountSecurity(models.Model):
         if self.business_status == self.BusinessStatus.INDIVIDUAL:
             if eligible_volume >= Decimal("200000.00") or has_exceeded_category_limit:
                 self.business_status = self.BusinessStatus.REQUIRES_BUSINESS
-                
-                # --- NEW: CHECK FOR FRAUD RING ---
+
+                # --- CHECK FOR FRAUD RING ---
                 self.check_for_fraud_ring()
-                # ---------------------------------
+                # ----------------------------
 
         self.save(update_fields=["total_sales_volume", "business_status", "is_potential_fraud"])
 
@@ -1053,6 +1083,7 @@ class ListingAttribute(models.Model):
 def create_user_security(sender, instance, created, **kwargs):
     if created:
         AccountSecurity.objects.get_or_create(user=instance)
+
 
 # ---- Support Tickets (from Help Centre form) -----------------------------------------------
 

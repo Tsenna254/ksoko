@@ -6,8 +6,11 @@ from . import accounts, campaigns, cart, catalog, chat, cod, dashboard, payments
 
 urlpatterns = [
     path("", views.home, name="home"),
+
+    # ---- Help Centre ----
     path("help/", views.help_centre, name="help_centre"),
-    path("help/tickets/", views.submit_ticket, name="submit_ticket"),
+    path("support/tickets/create/", views.submit_ticket, name="submit_ticket"),
+
     path("listings/", views.listing_list, name="listing_list"),
     path("listings/<int:pk>/", views.listing_detail, name="listing_detail"),
     path("sell/", views.create_listing, name="sell"),
@@ -39,9 +42,13 @@ urlpatterns = [
     path("listings/<int:pk>/watch/", views.toggle_watch, name="toggle_watch"),
     path("my/listings/", views.my_listings, name="my_listings"),
     path("my/orders/", views.my_orders, name="my_orders"),
-    path("inbox/", views.inbox, name="inbox"),  # <--- ADDED INBOX ROUTE
+
+    # ---- Order tracking ----
+    path("track/<str:tracking_number>/", views.track_order, name="track_order"),
     path("orders/<int:pk>/ship/", views.mark_order_shipped, name="mark_order_shipped"),
     path("orders/<int:pk>/confirm-delivery/", views.confirm_order_delivery, name="confirm_order_delivery"),
+
+    path("inbox/", views.inbox, name="inbox"),
     path("orders/<int:pk>/review/", views.review_create, name="review_create"),
     path("orders/<int:pk>/chat/", chat.order_chat, name="order_chat"),
     path("orders/<int:pk>/chat/messages/", chat.chat_messages, name="chat_messages"),

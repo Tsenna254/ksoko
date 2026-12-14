@@ -4,30 +4,26 @@
 {% block title %}My Sales - Ksoko{% endblock %}
 
 {% block head %}
-<!-- Tailwind CSS -->
 <script src="https://cdn.tailwindcss.com"></script>
-<!-- Chart.js -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <script>
   tailwind.config = {
-    theme: {
-      extend: {
-        colors: {
-          ksoko: {
-            cream: '#FAF5ED', creamDark: '#F3E9DA', card: '#FFFDF9', border: '#E8DEC8',
-            orange: '#F57C00', orangeHover: '#E06E00', orangeLight: '#FFF2E2',
-            green: '#216E39', greenHover: '#1A592E', greenLight: '#E7F4EB',
-            gold: '#FBC02D', goldLight: '#FEF7DF',
-            brown: '#3E2415', brownMuted: '#6D5446', brownLight: '#8E7566'
-          }
-        },
-        fontFamily: {
-          sans: ['Inter', 'system-ui', 'sans-serif'],
-          display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif']
+    theme: { extend: {
+      colors: {
+        ksoko: {
+          cream: '#FAF5ED', creamDark: '#F3E9DA', card: '#FFFDF9', border: '#E8DEC8',
+          orange: '#F57C00', orangeHover: '#E06E00', orangeLight: '#FFF2E2',
+          green: '#216E39', greenHover: '#1A592E', greenLight: '#E7F4EB',
+          gold: '#FBC02D', goldLight: '#FEF7DF',
+          brown: '#3E2415', brownMuted: '#6D5446', brownLight: '#8E7566'
         }
+      },
+      fontFamily: {
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif']
       }
-    }
+    }}
   };
 </script>
 <style>
@@ -42,7 +38,6 @@
 {% block content %}
 <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9">
 
-  <!-- Page Title & Controls Bar -->
   <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-7">
     <div>
       <div class="flex items-center gap-3">
@@ -56,7 +51,6 @@
         Track your revenue, order fulfillment, buyer delivery details, and listing performance.
       </p>
     </div>
-
     <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
       <a href="{% url 'my_listings' %}" class="border-[1.5px] border-ksoko-orange text-ksoko-orange hover:bg-ksoko-orange hover:text-white font-bold text-xs sm:text-sm px-5 py-2 rounded-full transition-colors">
         My listings
@@ -65,12 +59,9 @@
   </div>
 
   {% if has_sales %}
-  <!-- ======================== POPULATED ANALYTICS DASHBOARD ======================== -->
   <div class="space-y-6">
-    
-    <!-- 1. Top 4 KPI Summary Cards -->
+
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-      <!-- Total Revenue -->
       <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 shadow-sm">
         <div class="flex items-center justify-between">
           <span class="text-xs font-semibold uppercase tracking-wider text-ksoko-brownMuted">Total Revenue</span>
@@ -87,7 +78,6 @@
         </div>
       </div>
 
-      <!-- Completed Orders -->
       <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 shadow-sm">
         <div class="flex items-center justify-between">
           <span class="text-xs font-semibold uppercase tracking-wider text-ksoko-brownMuted">Completed Orders</span>
@@ -104,7 +94,6 @@
         </div>
       </div>
 
-      <!-- Average Order Value -->
       <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 shadow-sm">
         <div class="flex items-center justify-between">
           <span class="text-xs font-semibold uppercase tracking-wider text-ksoko-brownMuted">Avg. Order Value</span>
@@ -121,7 +110,6 @@
         </div>
       </div>
 
-      <!-- Available Payout -->
       <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 shadow-sm">
         <div class="flex items-center justify-between">
           <span class="text-xs font-semibold uppercase tracking-wider text-ksoko-brownMuted">Available Payout</span>
@@ -139,7 +127,6 @@
       </div>
     </section>
 
-    <!-- 2. Charts Grid -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
       <div class="lg:col-span-2 bg-ksoko-card rounded-2xl border border-ksoko-border p-5 sm:p-6 shadow-sm flex flex-col">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
@@ -166,10 +153,7 @@
       </div>
     </section>
 
-    <!-- 3. Recent Sales Table & Top Listings -->
     <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-      
-      <!-- Recent Orders & COD Actions -->
       <div class="lg:col-span-2 bg-ksoko-card rounded-2xl border border-ksoko-border shadow-sm overflow-hidden flex flex-col">
         <div class="p-5 sm:px-6 border-b border-ksoko-border">
           <h3 class="font-display font-bold text-lg text-ksoko-brown">Recent Sales & Delivery Details</h3>
@@ -197,6 +181,11 @@
                     {{ order.title }}
                   </a>
                   <span class="text-[11px] text-ksoko-brownMuted">{{ order.created_at|date:"M d, Y" }}</span>
+                  {% if order.tracking_number %}
+                  <a href="{% url 'track_order' order.tracking_number %}" class="text-[10px] font-mono font-bold text-ksoko-orange hover:underline inline-flex items-center gap-1 mt-1" title="View tracking page">
+                    📦 {{ order.tracking_number }}
+                  </a>
+                  {% endif %}
                 </td>
                 <td class="py-3.5 px-4">
                   <div class="font-semibold text-ksoko-brown">{{ order.buyer.username }}</div>
@@ -205,18 +194,11 @@
                   KES {{ order.total|intcomma }}
                 </td>
                 <td class="py-3.5 px-4 sm:px-6 text-right">
-                  
                   {% if order.status == 'processing' or order.status == 'pending' %}
-                    <!-- Action: Seller needs to ship -->
-                    <form method="post" action="{% url 'mark_order_shipped' order.pk %}" class="inline">
-                      {% csrf_token %}
-                      <button type="submit" class="px-3 py-1.5 rounded-full bg-ksoko-orange hover:bg-ksoko-orangeHover text-white text-xs font-bold transition-colors shadow-sm">
-                        Mark as Shipped
-                      </button>
-                    </form>
-
+                    <button type="button" onclick="openShipModal('{{ order.pk }}')" class="px-3 py-1.5 rounded-full bg-ksoko-orange hover:bg-ksoko-orangeHover text-white text-xs font-bold transition-colors shadow-sm">
+                      Mark as Shipped
+                    </button>
                   {% elif order.status == 'shipped' or order.status == 'awaiting_buyer' %}
-                    <!-- Action: Seller confirms they delivered it -->
                     {% if not order.seller_confirmed_delivery %}
                       <form method="post" action="{% url 'confirm_order_delivery' order.pk %}" class="inline">
                         {% csrf_token %}
@@ -229,7 +211,6 @@
                         Awaiting Buyer Confirmation
                       </span>
                     {% endif %}
-
                   {% elif order.status == 'completed' %}
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-ksoko-greenLight text-ksoko-green">
                       <span class="w-1.5 h-1.5 rounded-full bg-ksoko-green"></span>Completed
@@ -239,8 +220,7 @@
                       {{ order.get_status_display }}
                     </span>
                   {% endif %}
-                  
-                  <!-- NEW: Message Buyer Link -->
+
                   <div class="mt-2 text-right">
                     <a href="{% url 'order_chat' order.pk %}" class="text-ksoko-orange hover:underline text-xs font-bold inline-flex items-center justify-end gap-1">
                       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
@@ -248,7 +228,6 @@
                     </a>
                   </div>
 
-                  <!-- COD Pending Actions -->
                   {% if order.payment and order.payment.method == 'cod' and order.payment.status == 'cod_pending' %}
                     <div class="mt-2 flex items-center justify-end gap-2">
                       <form method="post" action="{% url 'sale_delivered' order.payment.reference %}" class="inline">
@@ -258,7 +237,6 @@
                       <button onclick="reportFailure('{{ order.payment.reference }}')" class="px-3 py-1.5 rounded-full border border-ksoko-orange text-ksoko-orange hover:bg-ksoko-orangeLight text-xs font-bold transition-colors">Report Failed</button>
                     </div>
                   {% endif %}
-
                 </td>
               </tr>
               {% empty %}
@@ -271,14 +249,12 @@
         </div>
       </div>
 
-      <!-- Top Items -->
       <div class="bg-ksoko-card rounded-2xl border border-ksoko-border p-5 sm:p-6 shadow-sm flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between mb-1">
             <h3 class="font-display font-bold text-lg text-ksoko-brown">Top Performing Items</h3>
           </div>
           <p class="text-xs text-ksoko-brownMuted mb-4">Your highest-converting listings & auction wins</p>
-
           <div class="space-y-3.5">
             {% for item in top_listings %}
             <div class="p-3 rounded-xl bg-[#FAF5ED]/90 border border-ksoko-border/80 flex items-center justify-between gap-3">
@@ -306,7 +282,6 @@
 
   </div>
   {% else %}
-  <!-- ======================== EMPTY STATE ======================== -->
   <div class="py-12 sm:py-16">
     <div class="max-w-lg mx-auto bg-ksoko-card border border-ksoko-border rounded-3xl p-8 sm:p-10 text-center shadow-sm">
       <div class="w-16 h-16 mx-auto rounded-2xl bg-ksoko-orangeLight text-ksoko-orange flex items-center justify-center mb-4">
@@ -326,6 +301,41 @@
   {% endif %}
 
 </main>
+
+<!-- Ship Modal -->
+<div id="seller-ship-modal" style="display: none; position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; padding: 20px;">
+    <div style="background: #FFFDF9; border-radius: 16px; padding: 24px; max-width: 420px; width: 100%;">
+        <h3 style="font-size: 18px; font-weight: 700; margin: 0 0 8px;">Mark as shipped</h3>
+        <p style="font-size: 13px; color: #6D5446; margin: 0 0 16px;">Optionally add the courier waybill number so the buyer can track directly.</p>
+        <form id="seller-ship-form" method="post" action="">
+            {% csrf_token %}
+            <div style="margin-bottom: 16px;">
+                <label for="seller-waybill-input" style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px;">Courier waybill (optional)</label>
+                <input type="text" id="seller-waybill-input" name="waybill_number" maxlength="50" placeholder="e.g. G4S-8841-2934" style="width: 100%; padding: 10px 14px; border: 1px solid #E8DEC8; border-radius: 8px; font-size: 14px; background: #FAF5ED;">
+            </div>
+            <div style="display: flex; gap: 8px; justify-content: flex-end;">
+                <button type="button" onclick="closeSellerShipModal()" style="padding: 10px 20px; border-radius: 99px; border: 1px solid #E8DEC8; background: white; color: #3E2415; font-weight: 600; cursor: pointer; font-size: 13px;">Cancel</button>
+                <button type="submit" style="padding: 10px 20px; border-radius: 99px; background: #F57C00; color: white; border: none; font-weight: 600; cursor: pointer; font-size: 13px;">Confirm shipment</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openShipModal(orderId) {
+    const modal = document.getElementById('seller-ship-modal');
+    const form = document.getElementById('seller-ship-form');
+    form.action = `/orders/${orderId}/ship/`;
+    modal.style.display = 'flex';
+    document.getElementById('seller-waybill-input').focus();
+}
+function closeSellerShipModal() {
+    document.getElementById('seller-ship-modal').style.display = 'none';
+}
+document.getElementById('seller-ship-modal').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeSellerShipModal();
+});
+</script>
 {% endblock %}
 
 {% block scripts %}
@@ -344,17 +354,14 @@
       const form = document.createElement('form');
       form.method = 'POST';
       form.action = `/my/sales/${reference}/failed/`;
-      
       const csrfInput = document.createElement('input');
       csrfInput.type = 'hidden';
       csrfInput.name = 'csrfmiddlewaretoken';
       csrfInput.value = '{{ csrf_token }}';
-      
       const reasonInput = document.createElement('input');
       reasonInput.type = 'hidden';
       reasonInput.name = 'reason';
       reasonInput.value = reason || 'No reason provided';
-      
       form.appendChild(csrfInput);
       form.appendChild(reasonInput);
       document.body.appendChild(form);
@@ -365,7 +372,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     const labels = JSON.parse(document.getElementById('chart-labels').textContent);
     const revData = JSON.parse(document.getElementById('chart-revenue').textContent);
-    
+
     const trendCtx = document.getElementById('salesTrendChart').getContext('2d');
     new Chart(trendCtx, {
       type: 'bar',
@@ -381,8 +388,7 @@
         }]
       },
       options: {
-        responsive: true,
-        maintainAspectRatio: false,
+        responsive: true, maintainAspectRatio: false,
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -392,10 +398,8 @@
         },
         scales: {
           x: { grid: { display: false }, ticks: { color: '#6D5446', font: { size: 11 } } },
-          y: { 
-            beginAtZero: true, border: { display: false }, grid: { color: '#EFE5D6' },
-            ticks: { color: '#6D5446', callback: (val) => `KES ${val/1000}k` } 
-          }
+          y: { beginAtZero: true, border: { display: false }, grid: { color: '#EFE5D6' },
+               ticks: { color: '#6D5446', callback: (val) => `KES ${val/1000}k` } }
         }
       }
     });

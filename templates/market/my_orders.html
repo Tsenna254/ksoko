@@ -15,7 +15,6 @@
     <div class="grid" style="grid-template-columns: 1fr; gap: 16px;">
         {% for order in orders %}
         <div class="scard" style="display: flex; gap: 20px; align-items: center; padding: 20px; border-radius: 16px;">
-            
             <div style="width: 100px; height: 100px; background: var(--tile); border-radius: 12px; overflow: hidden; flex: none;">
                 {% if order.listing.cover %}
                     <img src="{{ order.listing.cover.image.url }}" alt="{{ order.title }}" style="width: 100%; height: 100%; object-fit: cover;">
@@ -25,36 +24,34 @@
             </div>
 
             <div style="flex: 1;">
-                <div style="font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px;">Order #{{ order.pk }} · {{ order.created_at|date:"M d, Y" }}</div>
+                <div style="font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <span>Order #{{ order.pk }} · {{ order.created_at|date:"M d, Y" }}</span>
+                    {% if order.tracking_number %}
+                    <a href="{% url 'track_order' order.tracking_number %}" style="font-family: 'Courier New', monospace; font-size: 11px; padding: 2px 8px; border-radius: 6px; background: var(--tile); color: var(--ink); text-decoration: none; font-weight: 700; letter-spacing: 0.5px;" title="View tracking">
+                        📦 {{ order.tracking_number }}
+                    </a>
+                    {% endif %}
+                </div>
                 <h3 style="font-size: 18px; margin-bottom: 4px;">
                     <a href="{{ order.listing.get_absolute_url }}" style="text-decoration: none; color: var(--ink);">{{ order.title }}</a>
                 </h3>
                 <div style="font-size: 14px; color: var(--muted);">
                     Seller: <strong>{{ order.seller.username }}</strong> | Total: <strong>KES {{ order.total|intcomma }}</strong>
                 </div>
-                
+
                 <div style="margin-top: 12px; font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center;">
-                    Status: 
-                    {% if order.status == 'unpaid' %}
-                        <span class="pill failed">Awaiting Payment</span>
-                    {% elif order.status == 'processing' %}
-                        <span class="pill pending">Processing (Seller preparing item)</span>
-                    {% elif order.status == 'shipped' %}
-                        <span class="pill cod_pending">Shipped (On the way)</span>
-                    {% elif order.status == 'awaiting_buyer' %}
-                        <span class="pill paid">Delivered - Please Confirm</span>
-                    {% elif order.status == 'completed' %}
-                        <span class="pill confirmed">Completed</span>
-                    {% elif order.status == 'cancelled' %}
-                        <span class="pill rejected">Cancelled</span>
-                    {% else %}
-                        <span class="pill">{{ order.get_status_display }}</span>
-                    {% endif %}
+                    Status:
+                    {% if order.status == 'unpaid' %}<span class="pill failed">Awaiting Payment</span>
+                    {% elif order.status == 'processing' %}<span class="pill pending">Processing (Seller preparing item)</span>
+                    {% elif order.status == 'shipped' %}<span class="pill cod_pending">Shipped (On the way)</span>
+                    {% elif order.status == 'awaiting_buyer' %}<span class="pill paid">Delivered - Please Confirm</span>
+                    {% elif order.status == 'completed' %}<span class="pill confirmed">Completed</span>
+                    {% elif order.status == 'cancelled' %}<span class="pill rejected">Cancelled</span>
+                    {% else %}<span class="pill">{{ order.get_status_display }}</span>{% endif %}
                 </div>
             </div>
 
             <div style="flex: none; text-align: right; display: flex; flex-direction: column; gap: 8px;">
-                
                 {% if order.status == 'shipped' or order.status == 'awaiting_buyer' %}
                     {% if not order.buyer_confirmed_delivery %}
                         <form method="post" action="{% url 'confirm_order_delivery' order.pk %}">
@@ -73,7 +70,6 @@
                     <a href="{% url 'payment_detail' order.payment.reference %}" class="solid" style="padding: 8px 20px; font-size: 14px;">Pay Now</a>
                 {% endif %}
 
-                <!-- Buyer Chat Link -->
                 <a href="{% url 'order_chat' order.pk %}" class="ghost" style="padding: 8px 20px; font-size: 14px;">Chat with Seller</a>
             </div>
         </div>

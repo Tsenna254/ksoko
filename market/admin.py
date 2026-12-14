@@ -7,7 +7,7 @@ from . import audit
 from .models import FilterOption, FilterParameter, ListingAttribute
 
 from .models import (Bid, Campaign, CampaignEntry, CartItem, Category, Listing, ListingImage, MediaAsset, Order,
-                     PageView, Payment, Review, SearchEvent, SiteSettings, SupportTicket, Watch)
+                     PageView, Payment, Review, SearchEvent, SiteSettings, Watch)
 
 
 class ListingAttributeInline(admin.TabularInline):
@@ -22,7 +22,6 @@ class ListingImageInline(admin.TabularInline):
 
 
 class SubcategoryInline(admin.TabularInline):
-    """Add sub categories right on a main category's page."""
     model = Category
     fk_name = "parent"
     fields = ("name",)
@@ -76,9 +75,10 @@ admin.site.register(Watch)
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ("id", "title", "buyer", "seller", "status", "total", "payment", "created_at")
+    list_display = ("id", "tracking_number", "title", "buyer", "seller", "status", "total", "created_at")
     list_filter = ("status", "source", "created_at")
-    search_fields = ("title", "buyer__username", "seller__username")
+    search_fields = ("title", "tracking_number", "waybill_number", "buyer__username", "seller__username")
+    readonly_fields = ("tracking_number",)
 
 
 @admin.register(Review)
@@ -150,14 +150,11 @@ from .models import AccountSecurity, AuditLog  # noqa: E402
 
 @admin.register(AccountSecurity)
 class AccountSecurityAdmin(admin.ModelAdmin):
-    # Add is_potential_fraud to the list
     list_display = ("user", "business_status", "total_sales_volume", "fraud_alert", "is_super_vendor")
     list_filter = ("is_potential_fraud", "business_status", "is_super_vendor")
     search_fields = ("user__username", "user__email", "business_name")
     list_editable = ("is_super_vendor",)
     readonly_fields = ("total_sales_volume", "super_vendor_since")
-    
-    # Add the new actions
     actions = ["grant_super_vendor", "revoke_super_vendor", "approve_business", "clear_fraud_flag"]
 
     @admin.display(description="Fraud Alert")
@@ -207,7 +204,6 @@ class AccountSecurityAdmin(admin.ModelAdmin):
 
 @admin.register(AuditLog)
 class AuditLogAdmin(admin.ModelAdmin):
-    """A read-only record of sensitive staff actions."""
     list_display = ("created_at", "actor", "action", "target", "detail")
     list_filter = ("action",)
     readonly_fields = [f.name for f in AuditLog._meta.fields]
@@ -227,7 +223,6 @@ from .models import OutboundEmail  # noqa: E402
 
 @admin.register(OutboundEmail)
 class OutboundEmailAdmin(admin.ModelAdmin):
-    """Delivery records. Message text is never shown here (it holds codes and links, and is wiped after sending)."""
     list_display = ("created_at", "kind", "to_email", "status", "attempts", "sent_at", "last_error")
     list_filter = ("status", "kind")
     search_fields = ("to_email",)
@@ -281,7 +276,6 @@ class FilterParameterAdminForm(djforms.ModelForm):
 
 @admin.register(FilterParameter)
 class FilterParameterAdmin(admin.ModelAdmin):
-    """Create the filters shoppers use and sellers fill in: Brand, Colour, Storage, Dual SIM..."""
     form = FilterParameterAdminForm
     list_display = ("name", "kind", "unit", "where", "required", "show_in_filter", "is_active", "sort_order")
     list_editable = ("is_active", "show_in_filter", "sort_order")
@@ -319,7 +313,6 @@ class FilterParameterAdmin(admin.ModelAdmin):
 
 @admin.register(FilterOption)
 class FilterOptionAdmin(admin.ModelAdmin):
-    """Dedicated menu to manage brands and other filter options, including logos."""
     list_display = ("value", "parameter", "sort_order", "logo_preview")
     list_filter = ("parameter", "categories")
     search_fields = ("value",)
@@ -338,7 +331,6 @@ from .models import ChatMessage  # noqa: E402
 
 @admin.register(ChatMessage)
 class ChatMessageAdmin(admin.ModelAdmin):
-    """Read-only, so staff can look into a dispute. These chats are otherwise private to the buyer and seller."""
     list_display = ("created_at", "order", "sender", "short_body", "read_at")
     search_fields = ("order__id", "sender__username", "body")
     readonly_fields = [f.name for f in ChatMessage._meta.fields]
@@ -369,7 +361,6 @@ class SupportMessageInline(admin.TabularInline):
 
 @admin.register(SupportThread)
 class SupportThreadAdmin(admin.ModelAdmin):
-    """Live-chat conversations, for review. Answer chats from the live inbox at /manage/support/."""
     list_display = ("name", "email", "is_open", "last_message_at")
     list_filter = ("is_open",)
     search_fields = ("name", "email")
@@ -380,19 +371,24 @@ class SupportThreadAdmin(admin.ModelAdmin):
         return False
 
 
+from .models import SupportTicket  # noqa: E402
+
+
 @admin.register(SupportTicket)
 class SupportTicketAdmin(admin.ModelAdmin):
     list_display = ("id", "category", "email", "phone_number", "status", "created_at")
     list_filter = ("status", "category")
     search_fields = ("email", "phone_number", "order_number", "mpesa_receipt", "description")
-    readonly_fields = ("user", "category", "order_number", "mpesa_receipt", "phone_number", "email", "description", "created_at", "updated_at")
+    readonly_fields = ("user", "category", "order_number", "mpesa_receipt", "phone_number",
+                       "email", "description", "created_at", "updated_at")
     list_editable = ("status",)
 
     fieldsets = (
-        ("Ticket details", {"fields": ("category", "order_number", "mpesa_receipt", "phone_number", "email", "description")}),
+        ("Ticket details", {"fields": ("category", "order_number", "mpesa_receipt",
+                                        "phone_number", "email", "description")}),
         ("Status", {"fields": ("status", "staff_notes")}),
         ("Metadata", {"fields": ("user", "created_at", "updated_at")}),
     )
 
     def has_add_permission(self, request):
-        return False  # tickets only created from Help Centre form
+        return False

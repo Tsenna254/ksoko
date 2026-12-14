@@ -11,32 +11,33 @@ from django.db import DatabaseError
 from django.db import transaction
 from django.contrib.auth import get_user_model
 from django.db.models import Avg, Count, F, Q, Max
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
-from django.core.cache import cache
-from django.views.decorators.cache import cache_page
-from django.views.decorators.vary  import vary_on_cookie
-from django.http import JsonResponse
 
 from . import filters
 from .cod import sync_cod_fee
 from .throttle import limited, too_many
 from .recommend import recent_queries, record_search, recommend_for, personalisation_off
 from .forms import BidForm, ListingForm, RegisterForm, ReviewForm
-from .models import (AccountSecurity, Bid, Campaign, Category, Listing, MediaAsset,
-                     Order, Review, Watch, FilterParameter, FilterOption, ListingAttribute, ChatMessage)
+from .models import (AccountSecurity, Bid, Campaign, Category, ChatMessage, Listing,
+                     MediaAsset, Order, Review, Watch, FilterParameter, FilterOption,
+                     ListingAttribute)
 
 logger = logging.getLogger(__name__)
 
 
 def _limits():
-    return {"max_images": settings.MAX_LISTING_IMAGES, "max_mb": settings.MAX_IMAGE_MB, "cod_percent": settings.COD_LISTING_FEE_PERCENT}
+    return {"max_images": settings.MAX_LISTING_IMAGES, "max_mb": settings.MAX_IMAGE_MB,
+            "cod_percent": settings.COD_LISTING_FEE_PERCENT}
 
 
 def _listings():
-    return Listing.objects.select_related("category", "seller").prefetch_related("images", "campaign_entries__campaign", "fees").with_counts()
+    return Listing.objects.select_related("category", "seller").prefetch_related(
+        "images", "campaign_entries__campaign", "fees"
+    ).with_counts()
 
 
 def home(request):
@@ -76,37 +77,29 @@ def listing_list(request):
     suggested = recommend_for(request, 4)[0] if not page.object_list else []
     params = request.GET.copy()
     params.pop("page", None)
-    
-    # ---- FETCH BRANDS FOR THE CAROUSEL ----
+
     brands = []
     if current:
         brand_param = FilterParameter.objects.filter(name__iexact="Brand").first()
         if brand_param:
             active_listings = Listing.objects.filter(
-                status=Listing.Status.ACTIVE,
-                category__in=current.family_ids()
+                status=Listing.Status.ACTIVE, category__in=current.family_ids()
             )
             brand_option_ids = ListingAttribute.objects.filter(
-                listing__in=active_listings,
-                parameter=brand_param,
-                option__isnull=False
-            ).values_list('option_id', flat=True)
-            
+                listing__in=active_listings, parameter=brand_param, option__isnull=False
+            ).values_list("option_id", flat=True)
             valid_ids = current.family_ids()
             if current.parent_id:
                 valid_ids.append(current.parent_id)
-            
             brands = FilterOption.objects.filter(
-                pk__in=brand_option_ids,
-                parameter=brand_param
+                pk__in=brand_option_ids, parameter=brand_param
             ).filter(
                 Q(categories__isnull=True) | Q(categories__in=valid_ids)
-            ).distinct().order_by('value')
-    # ----------------------------------------
+            ).distinct().order_by("value")
 
     context = {
-        "page": page, "q": q, "slug": slug, "querystring": params.urlencode(), "suggested": suggested,
-        "current_category": current,
+        "page": page, "q": q, "slug": slug, "querystring": params.urlencode(),
+        "suggested": suggested, "current_category": current,
         "category_root": (current.parent or current) if current else None,
         "subcategories": (current.parent or current).children.all() if current else [],
         "brands": brands,
@@ -139,7 +132,8 @@ def listing_detail(request, pk):
         "seller_rating": Review.objects.filter(seller=listing.seller).aggregate(avg=Avg("seller_rating"), n=Count("id")),
         "won_order": (Order.objects.filter(listing=listing, buyer=user, status=Order.Status.UNPAID).first()
                       if user.is_authenticated else None),
-        "order_to_rate": (Order.objects.filter(listing=listing, buyer=user, status=Order.Status.COMPLETED, review__isnull=True).first()
+        "order_to_rate": (Order.objects.filter(listing=listing, buyer=user,
+                                               status=Order.Status.COMPLETED, review__isnull=True).first()
                           if user.is_authenticated else None),
     })
 
@@ -173,7 +167,6 @@ def upgrade_to_business(request):
     if request.method == "POST":
         business_name = request.POST.get("business_name", "").strip()
         reg_number = request.POST.get("business_reg_number", "").strip()
-        
         if not business_name or not reg_number:
             messages.error(request, "Both Business Name and Registration Number are required.")
         else:
@@ -183,7 +176,6 @@ def upgrade_to_business(request):
             sec.save(update_fields=["business_name", "business_reg_number", "business_status"])
             messages.success(request, "Your business details have been submitted for review. You can continue listing.")
             return redirect("my_listings")
-
     return render(request, "market/upgrade_to_business.html", {"sec": sec})
 
 
@@ -241,7 +233,8 @@ def place_bid(request, pk):
         messages.error(request, "You're bidding too fast. Wait a moment and try again.")
         return redirect("listing_detail", pk=pk)
     with transaction.atomic():
-        listing = get_object_or_404(Listing.objects.select_for_update(), pk=pk, listing_type=Listing.Type.AUCTION)
+        listing = get_object_or_404(Listing.objects.select_for_update(), pk=pk,
+                                    listing_type=Listing.Type.AUCTION)
         error = None
         if listing.seller_id == request.user.id:
             error = "You can't bid on your own listing."
@@ -281,7 +274,7 @@ def watchlist(request):
     return render(request, "market/watchlist.html", {"items": _listings().filter(pk__in=ids)})
 
 
-# ---- Orders, ratings and vendor profiles -----------------------------------
+# ---- Orders, tracking, ratings and vendor profiles -------------------------
 
 @login_required
 def my_orders(request):
@@ -289,33 +282,106 @@ def my_orders(request):
     return render(request, "market/my_orders.html", {"orders": orders})
 
 
+def track_order(request, tracking_number):
+    """Public tracking page. Anyone with the tracking number can see status.
+    Full details (chat, actions) show only to the actual buyer or seller."""
+    order = get_object_or_404(
+        Order.objects.select_related("listing", "buyer", "seller", "payment"),
+        tracking_number__iexact=tracking_number,
+    )
+    is_buyer = request.user.is_authenticated and request.user == order.buyer
+    is_seller = request.user.is_authenticated and request.user == order.seller
+    return render(request, "market/order_track.html", {
+        "order": order,
+        "tracking_number": order.tracking_number,
+        "is_buyer": is_buyer,
+        "is_seller": is_seller,
+        "is_owner": is_buyer or is_seller,
+        "timeline": _build_tracking_timeline(order),
+    })
+
+
+def _build_tracking_timeline(order):
+    """Ordered list of steps with done/pending state and timestamps."""
+    steps = [{
+        "label": "Order placed", "time": order.created_at, "done": True,
+        "detail": f"Order #{order.pk}",
+    }]
+
+    if order.payment and order.payment.paid_at:
+        steps.append({
+            "label": "Payment received", "time": order.payment.paid_at, "done": True,
+            "detail": order.payment.get_method_display() + (
+                f" · {order.payment.provider_ref}" if order.payment.provider_ref else ""
+            ),
+        })
+    else:
+        steps.append({"label": "Payment pending", "time": None, "done": False,
+                      "detail": "Waiting for payment confirmation"})
+
+    if order.shipped_at:
+        steps.append({
+            "label": "Shipped by seller", "time": order.shipped_at, "done": True,
+            "detail": order.waybill_number or "Dispatched",
+        })
+    else:
+        steps.append({"label": "Awaiting shipment", "time": None, "done": False, "detail": ""})
+
+    if order.seller_confirmed_delivery:
+        steps.append({
+            "label": "Delivered by seller", "time": order.seller_confirmed_at, "done": True,
+            "detail": "Awaiting buyer confirmation",
+        })
+    else:
+        steps.append({"label": "Delivery confirmation", "time": None, "done": False, "detail": ""})
+
+    if order.buyer_confirmed_delivery:
+        steps.append({
+            "label": "Received by buyer", "time": order.buyer_confirmed_at, "done": True,
+            "detail": "",
+        })
+    else:
+        steps.append({"label": "Buyer confirmation", "time": None, "done": False, "detail": ""})
+
+    if order.completed_at:
+        steps.append({
+            "label": "Order completed", "time": order.completed_at, "done": True,
+            "detail": "Funds released to seller",
+        })
+
+    return steps
+
+
 @login_required
 @require_POST
 def mark_order_shipped(request, pk):
     order = get_object_or_404(Order, pk=pk, seller=request.user)
-    if order.mark_shipped():
-        messages.success(request, f"Order #{order.id} marked as Shipped.")
+    waybill = request.POST.get("waybill_number", "").strip()[:50]
+    if order.mark_shipped(waybill=waybill):
+        messages.success(
+            request,
+            f"Order #{order.id} marked as Shipped. Tracking: {order.tracking_number}"
+        )
     else:
         messages.error(request, "This order cannot be shipped right now.")
-    
-    return redirect(request.META.get('HTTP_REFERER', 'seller_sales'))
+    return redirect(request.META.get("HTTP_REFERER", "seller_sales"))
 
 
 @login_required
 @require_POST
 def confirm_order_delivery(request, pk):
     order = get_object_or_404(Order, pk=pk)
-    
     if request.user == order.buyer:
-        is_completed = order.confirm_delivery('buyer')
-        messages.success(request, "You confirmed delivery." if not is_completed else "Delivery confirmed! Order is now complete.")
+        is_completed = order.confirm_delivery("buyer")
+        messages.success(request, "You confirmed delivery." if not is_completed
+                         else "Delivery confirmed! Order is now complete.")
     elif request.user == order.seller:
-        is_completed = order.confirm_delivery('seller')
-        messages.success(request, "You confirmed delivery." if not is_completed else "Delivery confirmed! Order is now complete.")
+        is_completed = order.confirm_delivery("seller")
+        messages.success(request, "You confirmed delivery." if not is_completed
+                         else "Delivery confirmed! Order is now complete.")
     else:
         messages.error(request, "You are not authorized to confirm this order.")
         return redirect("home")
-
     if request.user == order.seller:
         return redirect("seller_sales")
     return redirect("my_orders")
@@ -323,7 +389,8 @@ def confirm_order_delivery(request, pk):
 
 @login_required
 def review_create(request, pk):
-    order = get_object_or_404(Order.objects.select_related("listing", "seller"), pk=pk, buyer=request.user)
+    order = get_object_or_404(Order.objects.select_related("listing", "seller"),
+                              pk=pk, buyer=request.user)
     if order.status != Order.Status.COMPLETED:
         messages.info(request, "You can rate an order once your payment has been confirmed.")
         return redirect("my_orders")
@@ -354,36 +421,29 @@ def seller_profile(request, username):
 @login_required
 def inbox(request):
     """A unified inbox for buyers and sellers to see their active chats."""
-    # Find all orders where the user is the buyer or seller AND there are chat messages
     orders = (
         Order.objects.filter(
             Q(buyer=request.user) | Q(seller=request.user),
             chat_messages__isnull=False
         )
-        .annotate(last_message_time=Max('chat_messages__created_at'))
-        .select_related('buyer', 'seller', 'listing')
-        .order_by('-last_message_time')
+        .annotate(last_message_time=Max("chat_messages__created_at"))
+        .select_related("buyer", "seller", "listing")
+        .order_by("-last_message_time")
         .distinct()
     )
-
-    # Calculate unread counts for each order to display in the list
     for order in orders:
         order.unread_count_for_user = ChatMessage.objects.filter(
-            order=order, 
-            read_at__isnull=True
+            order=order, read_at__isnull=True
         ).exclude(sender=request.user).count()
-
     return render(request, "market/inbox.html", {"orders": orders})
+
 
 # ---- Help Centre & Support Ticket submission ----------------------------------------------
 
 def help_centre(request):
     """Public help centre page with FAQ, order lookup, and support ticket form."""
-    from .models import SupportTicket
-
     return render(request, "market/help_centre.html", {
         "support_email": getattr(settings, "SUPPORT_EMAIL", "support@ksoko.onrender.com"),
-        "support_categories": SupportTicket.Category.choices,
     })
 
 
@@ -401,10 +461,8 @@ def submit_ticket(request):
 
     if not phone_number or not email or not description:
         return JsonResponse({"ok": False, "error": "Phone, email, and message are required."}, status=400)
-
     if len(description) > 2000:
         return JsonResponse({"ok": False, "error": "Message is too long (max 2000 characters)."}, status=400)
-
     if len(phone_number) > 20 or len(email) > 254:
         return JsonResponse({"ok": False, "error": "Phone or email is too long."}, status=400)
 
@@ -427,7 +485,6 @@ def submit_ticket(request):
         description=description,
     )
 
-    # Best-effort: notify staff via their usual channel (if configured)
     try:
         from .models import SupportThread, SupportMessage
         thread = SupportThread.objects.create(
@@ -437,8 +494,7 @@ def submit_ticket(request):
             is_open=True,
         )
         SupportMessage.objects.create(
-            thread=thread,
-            sender=SupportMessage.Sender.VISITOR,
+            thread=thread, sender=SupportMessage.Sender.VISITOR,
             body=f"[{category}] {description[:900]}",
         )
     except DatabaseError:
