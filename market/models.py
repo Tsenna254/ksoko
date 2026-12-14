@@ -1053,3 +1053,43 @@ class ListingAttribute(models.Model):
 def create_user_security(sender, instance, created, **kwargs):
     if created:
         AccountSecurity.objects.get_or_create(user=instance)
+
+# ---- Support Tickets (from Help Centre form) -----------------------------------------------
+
+class SupportTicket(models.Model):
+    """A support ticket created from the Help Centre contact form."""
+
+    class Category(models.TextChoices):
+        MPESA = "M-Pesa Payments & Escrow", "M-Pesa Payments & Escrow"
+        BUYING = "Buying & Orders", "Buying & Orders"
+        AUCTIONS = "Auctions & Bidding", "Auctions & Bidding"
+        SELLING = "Selling & Campaigns", "Selling & Campaigns"
+        DELIVERY = "Delivery & Safe Meetups", "Delivery & Safe Meetups"
+        ACCOUNT = "Account, Watchlist & Disputes", "Account, Watchlist & Disputes"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        IN_PROGRESS = "in_progress", "In Progress"
+        RESOLVED = "resolved", "Resolved"
+        CLOSED = "closed", "Closed"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="support_tickets",
+    )
+    category = models.CharField(max_length=50, choices=Category.choices, default=Category.BUYING)
+    order_number = models.CharField(max_length=50, blank=True)
+    mpesa_receipt = models.CharField(max_length=50, blank=True)
+    phone_number = models.CharField(max_length=20)
+    email = models.EmailField()
+    description = models.TextField(max_length=2000)
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.OPEN, db_index=True)
+    staff_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Ticket #{self.pk} — {self.category} ({self.get_status_display()})"

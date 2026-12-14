@@ -1,8 +1,13 @@
+import logging
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.core.validators import validate_email
+from django.db import DatabaseError
 from django.db import transaction
 from django.contrib.auth import get_user_model
 from django.db.models import Avg, Count, F, Q, Max
@@ -13,6 +18,7 @@ from django.views.decorators.http import require_POST
 from django.core.cache import cache
 from django.views.decorators.cache import cache_page
 from django.views.decorators.vary  import vary_on_cookie
+from django.http import JsonResponse
 
 from . import filters
 from .cod import sync_cod_fee
@@ -21,6 +27,8 @@ from .recommend import recent_queries, record_search, recommend_for, personalisa
 from .forms import BidForm, ListingForm, RegisterForm, ReviewForm
 from .models import (AccountSecurity, Bid, Campaign, Category, Listing, MediaAsset,
                      Order, Review, Watch, FilterParameter, FilterOption, ListingAttribute, ChatMessage)
+
+logger = logging.getLogger(__name__)
 
 
 def _limits():
@@ -366,3 +374,74 @@ def inbox(request):
         ).exclude(sender=request.user).count()
 
     return render(request, "market/inbox.html", {"orders": orders})
+
+# ---- Help Centre & Support Ticket submission ----------------------------------------------
+
+def help_centre(request):
+    """Public help centre page with FAQ, order lookup, and support ticket form."""
+    from .models import SupportTicket
+
+    return render(request, "market/help_centre.html", {
+        "support_email": getattr(settings, "SUPPORT_EMAIL", "support@ksoko.onrender.com"),
+        "support_categories": SupportTicket.Category.choices,
+    })
+
+
+@require_POST
+def submit_ticket(request):
+    """Creates a SupportTicket from the Help Centre contact form."""
+    from .models import SupportTicket
+
+    category = request.POST.get("category", "").strip()
+    order_number = request.POST.get("order_number", "").strip()[:50]
+    mpesa_receipt = request.POST.get("mpesa_receipt", "").strip()[:50]
+    phone_number = request.POST.get("phone_number", "").strip()
+    email = request.POST.get("email", "").strip()
+    description = request.POST.get("description", "").strip()
+
+    if not phone_number or not email or not description:
+        return JsonResponse({"ok": False, "error": "Phone, email, and message are required."}, status=400)
+
+    if len(description) > 2000:
+        return JsonResponse({"ok": False, "error": "Message is too long (max 2000 characters)."}, status=400)
+
+    if len(phone_number) > 20 or len(email) > 254:
+        return JsonResponse({"ok": False, "error": "Phone or email is too long."}, status=400)
+
+    try:
+        validate_email(email)
+    except ValidationError:
+        return JsonResponse({"ok": False, "error": "Enter a valid email address."}, status=400)
+
+    valid_categories = {c[0] for c in SupportTicket.Category.choices}
+    if category not in valid_categories:
+        return JsonResponse({"ok": False, "error": "Select a valid support topic."}, status=400)
+
+    ticket = SupportTicket.objects.create(
+        user=request.user if request.user.is_authenticated else None,
+        category=category,
+        order_number=order_number,
+        mpesa_receipt=mpesa_receipt.upper(),
+        phone_number=phone_number,
+        email=email,
+        description=description,
+    )
+
+    # Best-effort: notify staff via their usual channel (if configured)
+    try:
+        from .models import SupportThread, SupportMessage
+        thread = SupportThread.objects.create(
+            user=request.user if request.user.is_authenticated else None,
+            name=f"Ticket #{ticket.pk} — {request.user.username if request.user.is_authenticated else 'Guest'}",
+            email=email,
+            is_open=True,
+        )
+        SupportMessage.objects.create(
+            thread=thread,
+            sender=SupportMessage.Sender.VISITOR,
+            body=f"[{category}] {description[:900]}",
+        )
+    except DatabaseError:
+        logger.exception("Could not mirror support ticket %s to the support inbox", ticket.pk)
+
+    return JsonResponse({"ok": True, "ticket_id": ticket.pk})

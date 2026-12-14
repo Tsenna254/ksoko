@@ -7,7 +7,7 @@ from . import audit
 from .models import FilterOption, FilterParameter, ListingAttribute
 
 from .models import (Bid, Campaign, CampaignEntry, CartItem, Category, Listing, ListingImage, MediaAsset, Order,
-                     PageView, Payment, Review, SearchEvent, SiteSettings, Watch)
+                     PageView, Payment, Review, SearchEvent, SiteSettings, SupportTicket, Watch)
 
 
 class ListingAttributeInline(admin.TabularInline):
@@ -378,3 +378,21 @@ class SupportThreadAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(SupportTicket)
+class SupportTicketAdmin(admin.ModelAdmin):
+    list_display = ("id", "category", "email", "phone_number", "status", "created_at")
+    list_filter = ("status", "category")
+    search_fields = ("email", "phone_number", "order_number", "mpesa_receipt", "description")
+    readonly_fields = ("user", "category", "order_number", "mpesa_receipt", "phone_number", "email", "description", "created_at", "updated_at")
+    list_editable = ("status",)
+
+    fieldsets = (
+        ("Ticket details", {"fields": ("category", "order_number", "mpesa_receipt", "phone_number", "email", "description")}),
+        ("Status", {"fields": ("status", "staff_notes")}),
+        ("Metadata", {"fields": ("user", "created_at", "updated_at")}),
+    )
+
+    def has_add_permission(self, request):
+        return False  # tickets only created from Help Centre form

@@ -312,3 +312,6 @@ else:
 
 # ---- WhatsApp Configuration ----
 WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "254712345678")
+
+# ---- Support Email ----
+SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@ksoko.onrender.com")

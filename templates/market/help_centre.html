@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Help Centre - Ksoko{% endblock %}
+
+{% block content %}
+<main class="wrap" style="max-width: 760px; margin: 40px auto 64px;">
+    <header style="margin-bottom: 28px;">
+        <h1>Help Centre</h1>
+        <p>Need help with an order, payment, or your account? Send our support team a message.</p>
+        <p>You can also email <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>
+    </header>
+
+    <section class="scard" style="padding: 24px;">
+        <h2 style="margin-top: 0;">Contact support</h2>
+        <form id="support-ticket-form" action="{% url 'submit_ticket' %}" method="post">
+            {% csrf_token %}
+            <label for="ticket-category">Topic</label>
+            <select id="ticket-category" name="category" required>
+                {% for value, label in support_categories %}
+                    <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+
+            <label for="ticket-order">Order number <span>(optional)</span></label>
+            <input id="ticket-order" name="order_number" maxlength="50">
+
+            <label for="ticket-receipt">M-Pesa receipt <span>(optional)</span></label>
+            <input id="ticket-receipt" name="mpesa_receipt" maxlength="50">
+
+            <label for="ticket-phone">Phone number</label>
+            <input id="ticket-phone" name="phone_number" type="tel" maxlength="20" required>
+
+            <label for="ticket-email">Email</label>
+            <input id="ticket-email" name="email" type="email" maxlength="254" required>
+
+            <label for="ticket-description">How can we help?</label>
+            <textarea id="ticket-description" name="description" maxlength="2000" rows="6" required></textarea>
+
+            <button class="solid" type="submit">Send message</button>
+            <p id="ticket-result" role="status" aria-live="polite"></p>
+        </form>
+    </section>
+</main>
+<script>
+    const ticketForm = document.getElementById("support-ticket-form");
+    const ticketResult = document.getElementById("ticket-result");
+
+    ticketForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        ticketResult.textContent = "Sending...";
+        try {
+            const response = await fetch(ticketForm.action, {
+                method: "POST",
+                body: new FormData(ticketForm),
+                credentials: "same-origin",
+                headers: { "Accept": "application/json" }
+            });
+            const result = await response.json();
+            if (!response.ok || !result.ok) {
+                ticketResult.textContent = result.error || "We couldn't send your message. Please try again.";
+                return;
+            }
+            ticketResult.textContent = `Thanks — your support ticket #${result.ticket_id} has been received.`;
+            ticketForm.reset();
+        } catch (error) {
+            ticketResult.textContent = "We couldn't send your message. Please check your connection and try again.";
+        }
+    });
+</script>
+{% endblock %}

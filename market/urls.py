@@ -6,6 +6,8 @@ from . import accounts, campaigns, cart, catalog, chat, cod, dashboard, payments
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("help/", views.help_centre, name="help_centre"),
+    path("help/tickets/", views.submit_ticket, name="submit_ticket"),
     path("listings/", views.listing_list, name="listing_list"),
     path("listings/<int:pk>/", views.listing_detail, name="listing_detail"),
     path("sell/", views.create_listing, name="sell"),
