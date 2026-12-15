@@ -1,306 +1,326 @@
-{% extends "base.html"%}
+{% extends "base.html" %}
 {% load humanize %}
-{% block title %} User Agreement - Ksoko{% endblock%}
+{% block title %}User Agreement - Ksoko{% endblock %}
 
-{%block content%}
+{% block content %}
+
+<style>
+    /* Hover effects for the Table of Contents */
+    .toc-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 16px;
+        font-size: 14px;
+    }
+    .toc-link {
+        display: block;
+        color: var(--ink);
+        text-decoration: none;
+        padding: 6px 10px;
+        border-radius: 8px;
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+    .toc-link:hover {
+        background: #FFF7ED;
+        color: #D96B00;
+    }
+
+    /* Hover on the back link */
+    .back-link {
+        font-size: 13px;
+        color: var(--muted);
+        text-decoration: none;
+        transition: color 0.15s ease;
+    }
+    .back-link:hover {
+        color: var(--orange);
+    }
+
+    /* Hover on inline links (summary box + any body links) */
+    .summary-link {
+        color: #D96B00;
+        font-weight: 600;
+        text-decoration: none;
+        transition: text-decoration-color 0.15s ease;
+    }
+    .summary-link:hover {
+        text-decoration: underline;
+    }
+
+    /* Offset scroll target so TOC jump doesn't land under the sticky header */
+    .legal-body h2[id] {
+        scroll-margin-top: 120px;
+    }
+    .legal-body h2[id]:target {
+        animation: highlight-flash 1.2s ease;
+    }
+    @keyframes highlight-flash {
+        0%   { background-color: #FFF7ED; border-radius: 8px; padding: 4px 8px; margin: -4px -8px; }
+        100% { background-color: transparent; }
+    }
+
+    /* Responsive: single column on mobile */
+    @media (max-width: 600px) {
+        .toc-grid { grid-template-columns: 1fr; }
+    }
+</style>
+
 <div class="wrap" style="max-width: 900px; margin: 32px auto 80px; padding: 0 20px;">
-    <div style="margin-bottom: 25px;">
-        <a href="{% url 'home' %}" style="font-size: 13px; color: var(--muted); text-decoration: none;">← Back to
-            Ksoko</a>
+
+    <!-- Header -->
+    <div style="margin-bottom: 24px;">
+        <a href="{% url 'home' %}" class="back-link">← Back to Ksoko</a>
         <h1 style="font-size: 32px; font-weight: 800; margin: 12px 0 8px;">User Agreement</h1>
         <p style="color: var(--muted); font-size: 14px;">
-            These terms of service govern your use Ksoko
-            (<strong>Ksoko.onrender.com</strong> and the ksoko mobile app).
+            These Terms of Service govern your use of Ksoko
+            (<strong>ksoko.onrender.com</strong> and the Ksoko mobile app).
         </p>
     </div>
 
-    <!--quick summarry Box-->
-    <div class="scard"
-        style="border-radius: 16px; padding: 20px 24px; margin-bottom: 24px; background: #FFF7ED; border: 1px solid #f5820d33;">
-        <div
-            style="font-size: 12px; font-weight: 700; color: #D96D00; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;">
-            In plain English</div>
+    <!-- Quick Summary Box -->
+    <div class="scard" style="border-radius: 16px; padding: 20px 24px; margin-bottom: 24px; background: #FFF7ED; border: 1px solid #F5820D33;">
+        <div style="font-size: 12px; font-weight: 700; color: #D96B00; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;">In plain English</div>
         <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; color: var(--ink);">
-            <li><strong>Ksoko is a markertplace</strong> We connect buyers and sellers. we are not sellers of any items
-            </li>
-            <li><strong>M-Pesa payments are held in escrow </strong> Funds are released to the seller only after you
-                confirm delivery</li>
-            <li><strong>Both the buyer and seller must confirm delivery</strong> The order only completes whern both
-                sides click "confrim</li>
-            <li><strong>Sell mre than KES 200,00 or 5+ items in a category?</strong> You must register as a business
-                (KRA PIN required )</li>
-            <li><strong>ONLY KES-fair trades.</strong> Off-platform payments, fake reviews, and prohibited items will
-                get your account permanently banned</li>
-            <li><strong>Questions?</strong><a href="{% url 'help_centre'%}"
-                    style="color: #D96B00; font-weight: 600;">Help centre</a> or <a
-                    href="{% url 'help_centre' %}#order-checker-section"
-                    style="color: #D96B00; font-weight: 600;">contact support</a></li>
-
+            <li><strong>Ksoko is a marketplace.</strong> We connect buyers and sellers. We're not the seller of any item.</li>
+            <li><strong>M-Pesa payments are held in escrow.</strong> Funds release to the seller only after you confirm delivery.</li>
+            <li><strong>Both buyer and seller must confirm delivery.</strong> The order only completes when both sides click "confirmed".</li>
+            <li><strong>Sell more than KES 200,000 or 5+ items in a category?</strong> You must register as a business (KRA PIN required).</li>
+            <li><strong>Only KES-fair trades.</strong> Off-platform payments, fake reviews, and prohibited items will get you banned.</li>
+            <li><strong>Questions?</strong> <a href="{% url 'help_centre' %}" class="summary-link">Help Centre</a> or <a href="{% url 'help_centre' %}#order-checker-section" class="summary-link">contact support</a>.</li>
         </ul>
     </div>
 
-    <!-- last updated -->
-    <div
-        style="font-size: 13px; color: var(--muted); margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line);">
-        <strong>Last updated:</strong> December 2026 . <strong>Effective:</strong> December 15, 2026
+    <!-- Last Updated -->
+    <div style="font-size: 13px; color: var(--muted); margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line);">
+        <strong>Last updated:</strong> December 2026 · <strong>Effective:</strong> December 15, 2026
     </div>
 
-    <!--table of contents-->
+    <!-- Table of Contents -->
     <div class="scard" style="border-radius: 16px; padding: 20px 24px; margin-bottom: 24px;">
-        <div
-            style="font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase;letter-spacing: 0.06em; margin-bottom: 12px;">
-            Contents</div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; font-size: 14px;">
-            <a href="#acceptance" style="color: var(--ink); text-decoration: none;">1. Acceptance of Terms</a>
-            <a href="#about" style="color: var(--ink); text-decoration: none;">2. About Ksoko</a>
-            <a href="#eligibility" style="color: var(--ink); text-decoration: none;">3. Your Account</a>
-            <a href="#account" style="color: var(--ink); text-decoration: none;">4. Your Account</a>
-            <a href="#buying" style="color: var(--ink); text-decoration: none;">5. Buying on Ksoko</a>
-            <a href="#selling" style="color: var(--ink); text-decoration: none ;">6. Selling on Ksoko</a>
-            <a href="#business" style="color: var(--ink); text-decoration: none;">7. Business Registration </a>
-            <a href="#auctions" style="color: var(--ink); text-decoration: none;">8. Auctions &amp; Bidding</a>
-            <a href="#delivery" style="color: var(--ink); text-decoration: none;">9. Delivery &amp; Cpnfirmation</a>
-            <a href="#disputes" style="color: var(--ink); text-decoration: none;">10. Cancellation &amp; Disputes</a>
-            <a href="#prohibited" style="color: var(--ink); text-decoration: none;">11. Prohibited Items</a>
-            <a href="#content" style="color: var(--ink); text-decoration: none;">12. Reviews, Chat &amp; Content </a>
-            <a href="#campaigns" style="color: var(--ink); text-decoration: none;">13. Campaigns</a>
-            <a href="#fees" style="color: var(--ink); text-decoration: none;">14. Fees &amp; Payments</a>
-            <a href="#privacy" style="color: var(--ink); text-decoration: none;">15. Privacy</a>
-            <a href="#termination" style="color: var(--ink); text-decoration: none;">16. Termination</a>
-            <a href="#liability" style="color: var(--ink); text-decoration: none;">17. Limitation of Liability</a>
-            <a href="#changes" style="color: var(--ink); text-decoration: none;">18. Changes of Terms</a>
-            <a href="#law" style="color: var(--ink); text-decoration: none;">19. Governing Law &amp; Contact</a>
-
-
+        <div style="font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px;">Contents</div>
+        <div class="toc-grid">
+            <a href="#acceptance" class="toc-link">1. Acceptance of Terms</a>
+            <a href="#about" class="toc-link">2. About Ksoko</a>
+            <a href="#eligibility" class="toc-link">3. Eligibility</a>
+            <a href="#account" class="toc-link">4. Your Account</a>
+            <a href="#buying" class="toc-link">5. Buying on Ksoko</a>
+            <a href="#selling" class="toc-link">6. Selling on Ksoko</a>
+            <a href="#business" class="toc-link">7. Business Registration</a>
+            <a href="#auctions" class="toc-link">8. Auctions &amp; Bidding</a>
+            <a href="#delivery" class="toc-link">9. Delivery &amp; Confirmation</a>
+            <a href="#disputes" class="toc-link">10. Cancellations &amp; Disputes</a>
+            <a href="#prohibited" class="toc-link">11. Prohibited Items</a>
+            <a href="#content" class="toc-link">12. Reviews, Chat &amp; Content</a>
+            <a href="#campaigns" class="toc-link">13. Campaigns</a>
+            <a href="#fees" class="toc-link">14. Fees &amp; Payments</a>
+            <a href="#privacy" class="toc-link">15. Privacy</a>
+            <a href="#termination" class="toc-link">16. Termination</a>
+            <a href="#liability" class="toc-link">17. Limitation of Liability</a>
+            <a href="#changes" class="toc-link">18. Changes to Terms</a>
+            <a href="#law" class="toc-link">19. Governing Law &amp; Contact</a>
         </div>
     </div>
-    <!--legal body-->
-    <div class="scard" style="border-radius: 16px; padding: 32px; line-height: 1.75; font-size: 15px;">
-        <h2 id="acceptance" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">1.
-            Acceptance of Terms</h2>
+
+    <!-- Legal Body -->
+    <div class="scard legal-body" style="border-radius: 16px; padding: 32px; line-height: 1.75; font-size: 15px;">
+
+        <h2 id="acceptance" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">1. Acceptance of Terms</h2>
         <p style="margin: 0 0 20px;">
-            By accessing pr using Ksoko (<strong>Ksoko.onrender.com</strong> or the mobile application), or by creating
-            an avvount, you agree to be bound by these Terms of Service ("<strong>Terms</strong>"). If you do not
-            agreee. you must not use Ksoko.
+            By accessing or using Ksoko (<strong>ksoko.onrender.com</strong> or the Ksoko mobile application), or by creating an account, you agree to be bound by these Terms of Service ("<strong>Terms</strong>"). If you do not agree, you must not use Ksoko.
         </p>
-        <h2 id="about" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">2. About Ksoko
-        </h2>
+
+        <h2 id="about" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">2. About Ksoko</h2>
         <p style="margin: 0 0 12px;">
-            Ksoko is an online marketplace that connects buyers and sellers of physical goods in kenya. Ksoko is a
-            <strong>Platform</strong>, not a party to any sale . We are not the seller of any item listed on Ksoko and
-            do not own , inspect, or warrant the quality, safety or legality of items listed.
+            Ksoko is an online marketplace that connects buyers and sellers of physical goods in Kenya. Ksoko is a <strong>platform</strong>, not a party to any sale. We are not the seller of any item listed on Ksoko and do not own, inspect, or warrant the quality, safety, or legality of items listed.
         </p>
         <p style="margin: 0 0 20px;">
-            Ksoko is operated from kenya. All transactions use Kenyan Shillings (KES) and are promarilly settled via
-            M-pesa (throu Safaricom's Daraja API), card or Pay on Delivery.
+            Ksoko is operated from Kenya. All transactions use Kenyan Shillings (KES) and are primarily settled via M-Pesa (through Safaricom's Daraja API), card, or Pay on Delivery.
         </p>
-        <h2 id="eligibility" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">3.
-            Eligibility</h2>
+
+        <h2 id="eligibility" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">3. Eligibility</h2>
         <ul style="margin: 0 0 20px; padding-left: 22px;">
-            <li>You must be at least <strong>18 years old</strong> to create an account or make a purchase </li>
-            <li>You must be able to form a legally binding contract under Kenyan Law.</li>
-            <li>You must only use Ksoko for personal use unless you have a registered business (see Section 7).</li>
-            <li>You must provide accurate, current, and complete informatio during registration. </li>
+            <li>You must be at least <strong>18 years old</strong> to create an account or make a purchase.</li>
+            <li>You must be able to form a legally binding contract under Kenyan law.</li>
+            <li>You may only use Ksoko for personal use unless you have registered as a business (see Section 7).</li>
+            <li>You must provide accurate, current, and complete information during registration.</li>
         </ul>
-        <h2 id="account" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">4. Your Account
-        </h2>
-        <ul style="margin: 0 0 12px; padding-left: 22px">
-            <li>You are responsible for keeping your password confidential and for all activity under your account.</li>
-            <li>Email verification is required to activate your account. You'll recieve a six-digit code by email.</li>
-            <li>Signing in from a new network may require a one-time code sent to your email (known-network
-                verification).</li>
-            <li>Usernames are <strong>case-insensitive</strong>(JohnDoe=johndoe); passwords are
-                <strong>case-sensitive</strong>.</li>
 
+        <h2 id="account" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">4. Your Account</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>You are responsible for keeping your password confidential and for all activity under your account.</li>
+            <li>Email verification is required to activate your account. You'll receive a six-digit code by email.</li>
+            <li>Signing in from a new network may require a one-time code sent to your email (known-network verification).</li>
+            <li>Usernames are <strong>case-insensitive</strong> (JohnDoe = johndoe); passwords are <strong>case-sensitive</strong>.</li>
         </ul>
         <p style="margin: 0 0 20px;">
-            If you believe someone has accessed your account without permission, contact us immeidiately at
-            <a href="annest.mwangi@gmail.com" style="color: var(--orange);">support@ksoko.co.ke</a>
+            If you believe someone has accessed your account without permission, contact us immediately at
+            <a href="mailto:support@ksoko.onrender.com" style="color: var(--orange);">support@ksoko.onrender.com</a>.
         </p>
-        <h2 id="buying" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">5. Buying on
-            Ksoko</h2>
+
+        <h2 id="buying" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">5. Buying on Ksoko</h2>
         <ul style="margin: 0 0 12px; padding-left: 22px;">
-            <li>Placing an order is an offer to purchace. An order is confirmed once payment is recieved.</li>
-            <li><strong>Escrow protection</strong> For M-Pesa and card payments, funds are heldin <strong>Ksoko
-                    Escrow</strong> and released to the seller only after you and the seller have confirmed delivery.
-            </li>
-            <li><strong>Automatic release:</strong> If the seller has confirmed delivery and you do not respond within
-                <strong>48 hours</strong>, escrow funds are released automatically to the seller.</li>
-            <li>For <strong>Pay on Delivery</strong> orders, payment is made directly to the seller in cash on arrival;
-                Ksoko does not hold the funds</li>
-            <li>Repeated Failed Pay on Delivery may permanently disable this option on your account. </li>
-
+            <li>Placing an order is an offer to purchase. An order is confirmed once payment is received.</li>
+            <li><strong>Escrow protection:</strong> For M-Pesa and card payments, funds are held in <strong>Ksoko Escrow</strong> and released to the seller only after you and the seller both confirm delivery.</li>
+            <li><strong>Automatic release:</strong> If the seller has confirmed delivery and you do not respond within <strong>48 hours</strong>, escrow funds are automatically released to the seller.</li>
+            <li>For <strong>Pay on Delivery</strong> orders, payment is made directly to the seller in cash on arrival; Ksoko does not hold the funds.</li>
+            <li>Repeated failed Pay on Delivery deliveries may permanently disable this option on your account.</li>
         </ul>
-        <h2 id="selling" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-left: 22px;">6. Selling on Ksoko</h2>
 
-            <ul style="margin: 0 0 12px; padding-left: 22px;">
-                <li> Sellers must provide accurate descriptions, honest photos, and the true condition of each item.
-                </li>
-                <li>Sellers agree to ship promptly after payment confirmation and to provide a <strong>courier waybill
-                        number</strong> when marking an order as shipped</li>
-                <li><strong>Pay on Delivery Listing Fee</strong> To offer Pay on Delivery, sellers pay a one-time fee
-                    (currently<strong>10%</strong> of the item's value, price x quantity). This fee is non-refundamble
-                    and cannot be redeemed for cash </li>
-                <li>Sellers must be the lawful owner of any item they list, and must have the right to sell it.</li>
-                <li>Super Vendors (registered with Ksoko staff) may add new brands and models to the ksoko filter system
-                    while listing </li>
-            </ul>
+        <h2 id="selling" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">6. Selling on Ksoko</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>Sellers must provide accurate descriptions, honest photos, and the true condition of each item.</li>
+            <li>Sellers agree to ship promptly after payment confirmation and to provide a <strong>courier waybill number</strong> when marking an order as shipped.</li>
+            <li><strong>Pay on Delivery Listing Fee:</strong> To offer Pay on Delivery, sellers pay a one-time fee (currently <strong>10%</strong> of the item's value, price × quantity). This fee is non-refundable and cannot be redeemed for cash.</li>
+            <li>Sellers must be the lawful owner of any item they list, and must have the right to sell it.</li>
+            <li>Super vendors (registered with Ksoko staff) may add new brands and models to the Ksoko filter system while listing.</li>
+        </ul>
 
-            <h2 id="business" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">7. Business Registration Requirement</h2>
-                <p style="margin: 0 0 12px;">
-                    Individual accounts have selling limits designed to keep casual trading separate from commercial activity. You must refister as a business on Ksoko if <strong>any</strong> of the following apply</p>
-                    <ul style="margin: 0 0 12px; padding-left: 22px;">
-                        <li>Your total completed sales (excluding single items worth more than <strong>KES 60,000</strong>) reach or exceed <strong>KES 200,000</strong>; or</li>
-                        <li>You sell more than <strong>4 Items</strong> in any single category</li>
+        <h2 id="business" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">7. Business Registration Requirement</h2>
+        <p style="margin: 0 0 12px;">
+            Individual accounts have selling limits designed to keep casual trading separate from commercial activity. You must register as a business on Ksoko if <strong>any</strong> of the following apply:
+        </p>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>Your total completed sales (excluding single items worth more than <strong>KES 60,000</strong>) reach or exceed <strong>KES 200,000</strong>; or</li>
+            <li>You sell more than <strong>4 items</strong> in any single category.</li>
+        </ul>
+        <p style="margin: 0 0 12px;">
+            Once you cross either threshold, you must provide your <strong>registered business name</strong> and your <strong>KRA PIN or business registration number</strong>. You cannot create new listings until your business details are reviewed and approved by Ksoko staff.
+        </p>
+        <p style="margin: 0 0 12px;">
+            Multiple accounts created to evade these limits may be flagged as <strong>potential network fraud</strong> and suspended.
+        </p>
+        <p style="margin: 0 0 20px;">
+            Ksoko reserves the right to request additional documentation or conduct KYC checks on any seller at any time.
+        </p>
 
-                    </ul>
-                    <p style="margin: 0 0 12px;">
-                        Once you cross either threshold, you must provide your <strong>registered business name</strong> and your<strong> KRA PIN or business registration number</strong>. You cannot create new listings until your business details are reviewed and approved by Ksoko staff.
-                    </p>
-                    <p style="margin: 0 0 12px;">
-                        Multiple accounts created to evade these limits may be flagged as <strong>potential network fraud</strong> and suspended. 
-                    </p>
-                    <P style="margin: 0 0 20px ">
-                        Ksoko reserves the right to request additional documentation or conduct KYC checks on any seller at any time.
-                    </P>
+        <h2 id="auctions" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">8. Auctions &amp; Bidding</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>Auctions are time-limited listings. The highest bidder at the closing time is the winner.</li>
+            <li><strong>Bids are binding.</strong> Once you place a bid, you cannot withdraw it.</li>
+            <li>Bids must meet or exceed the current <strong>minimum next bid</strong> (either the starting price, or the current price plus a minimum increment).</li>
+            <li>Sellers may not bid on their own listings.</li>
+            <li>Winning bidders must complete payment within <strong>24 hours</strong> of auction end. If payment is not made, the seller may relist the item and the winning bidder may lose bidding privileges.</li>
+            <li>Automated or scripted bidding is strictly prohibited.</li>
+        </ul>
 
-                    <h2 id="autions" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">8. Auction &amp; Bidding</h2>
-                         <ul style="margin: 0 0 12px; padding-left: 22px;">
-                            <li>Auctions are time-limited listings. The highest bidder at the closing time is the winner.</li>
-                            <li><strong>Bids are binding.</strong> Once you place a bid, you cant withdraw it.</li>
-                            <li>Bids must meet or exceed the current <strong>minimum next bid</strong> (either the starting price, or the current price plus a minimum increment).</li>
-                            <li>Sellers may not bid on their own listing.</li>
-                            <li>Winning bidders must complete payment within <strong>24 hours </strong>of the auction end. If payment is not made, the seller ma relist the item and the winning bidder may lose bidding privileges</li>
-                            <li>Automated or scripted bidding is strictly prohibited.</li>
-                         </ul>
+        <h2 id="delivery" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">9. Delivery &amp; Confirmation</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li><strong>Two-way confirmation:</strong> Both buyer and seller must confirm delivery before an order is marked <strong>Completed</strong> and escrow funds are released.</li>
+            <li>The seller marks the order "Shipped" when handing the item to the courier (or agreeing a meetup).</li>
+            <li>The seller marks "Delivered" when the item reaches the buyer's location.</li>
+            <li>The buyer marks "Confirmed Received" after inspecting the item.</li>
+            <li>Courier waybill numbers should be entered when available; they are visible to both parties on the tracking page.</li>
+            <li><strong>Inspection:</strong> Buyers are expected to verify the item's identity, condition, and functionality before confirming.</li>
+        </ul>
 
-                    <h2 id="delivery" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;" >9. Delivery &amp; Confirmation</h2>
-                         <ul style="margin: 0 0 12px; padding-left: 22px;">
-                            <li><strong>Two-wat confirmation:</strong> Both the Buyer and Seller must confirm delivery before an order is marked <strong>Completed</strong> and escrow funds are released.</li>
-                            <li>The seller marks the order "Shipped" when handing the item to the courier (or agreeing a meetup).</li>
-                            <li>The seller marks "Delivered" when the item reaches the buyer's location</li>
-                            <li>The buyer marks "Confirmed Recieved" after inspecting the item</li>
-                            <li>Courier waybill numbers should be entered when available; they are visible to both parties on the trackong page.</li>
-                            <li><strong>Inspection:</strong> Buyers are expected to verify the Item's identity, condition, and functionability before confirming.</li>
-                         </ul>
-                         <h2 id="disputes" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">10. Cancellation, Refunds &amp; Disputes</h2>
-                            <ul style="margin: 0 0 12px; padding-left: 22px;">
-                                <li>Orders may be cancelled before shipment. Pay on Delivery may be cancelled within <strong>60 minutes</strong> of placement </li>
-                                <li>If a payment fails, is rejected, or is cancelled, stock is returned to the seller's listing (or the auction is relisted).</li>
-                                <li><strong>Disputes</strong> for items not matching the description must be raised within <strong>48 hours of the delivery</strong> via the Help centre or "Contuct us " chat</li>
-                                <li>During a dispute escrow funds are held until both sides are heard. Ksoko may refund the buyer in full or release funds to the seller, at its sole discretion</li>
-                                <li>Refunds are issued via M-Pesa to the phone number used for payment.</li>
-                                <li>Partial refunds may be offered where appropriate.</li>
-                            </ul>
-                    <h2 id="prohibited" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;" >11. Prohibited Items &amp; Conduct</h2>
-                        <p style="margin: 0 0 12px;">
-                            You may <strong>not</strong> list, sell, buy, or promote:
+        <h2 id="disputes" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">10. Cancellations, Refunds &amp; Disputes</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>Orders may be cancelled before shipment. Pay on Delivery orders may be cancelled within <strong>60 minutes</strong> of placement.</li>
+            <li>If a payment fails, is rejected, or is cancelled, stock is returned to the seller's listing (or the auction is relisted).</li>
+            <li><strong>Disputes</strong> for items not matching the description must be raised within <strong>48 hours of delivery</strong> via the Help Centre or the "Contact us" chat.</li>
+            <li>During a dispute, escrow funds are held until both sides are heard. Ksoko may refund the buyer in full or release funds to the seller, at its sole discretion.</li>
+            <li>Refunds are issued via M-Pesa to the phone number used for payment.</li>
+            <li>Partial refunds may be offered where appropriate (e.g., wrong size shipped but item usable).</li>
+        </ul>
 
-                        </p>
-                            <ul style="margin: 0 0 12 px; padding-left: 22px;" >
-                                <li>
-                                    Items whose sale is illegal under Kenyan law (drugs, unlicenced weapons, counterfeit goods, stolen property )
-                                </li>
-                                <li>Endagered wildlife products (ivory, animal skins) or products from protected species</li>
-                                <li>Adult content, prostitution, or un unlicensed health/phaemaceutical products</li>
-                                <li>Government-issued IDs, driving licences or personal data of third parties</li>
-                                <li>Recalled or dangerous items</li>
-                            </ul>
-            <p style="margin: 0 0 12px;">You may <strong>not</strong>:</p>
-               <ul style="margin: 0 0 12px;">
-                 <li>Harass, threaten, or defraud other users</li>
-                 <li>Post false reviews or manipulate ratings</li>
-                 <li>Spam chat messages, listings, or support requests</li>
-                 <li>Attempt to transact off-platform after connecting on Ksoko (this removes excrow and violates these terms and could lead to account closure)</li>
-                 <li>scrape, crawl, or automate access to Ksoko beyond normal use</li>
-                 <li>Impersonate Ksoko staff or other users</li>
-                 <li>Interfere with security features (verification codes, rate limits, ip hashing)</li>
+        <h2 id="prohibited" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">11. Prohibited Items &amp; Conduct</h2>
+        <p style="margin: 0 0 12px;">You may <strong>not</strong> list, sell, buy, or promote:</p>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>Items whose sale is illegal under Kenyan law (drugs, unlicensed weapons, counterfeit goods, stolen property)</li>
+            <li>Endangered wildlife products (ivory, animal skins) or products from protected species</li>
+            <li>Adult content, prostitution, or unlicensed health/pharmaceutical products</li>
+            <li>Government-issued IDs, driving licences, or personal data of third parties</li>
+            <li>Items that infringe intellectual property rights (fake designer brands, pirated software)</li>
+            <li>Recalled or dangerous items</li>
+        </ul>
+        <p style="margin: 0 0 12px;">You may <strong>not</strong>:</p>
+        <ul style="margin: 0 0 20px; padding-left: 22px;">
+            <li>Harass, threaten, or defraud other users</li>
+            <li>Post false reviews or manipulate ratings</li>
+            <li>Spam chat messages, listings, or support requests</li>
+            <li>Attempt to transact off-platform after connecting on Ksoko (this removes escrow protection and violates these Terms)</li>
+            <li>Scrape, crawl, or automate access to Ksoko beyond normal use</li>
+            <li>Impersonate Ksoko staff or other users</li>
+            <li>Interfere with security features (verification codes, rate limits, IP hashing)</li>
+        </ul>
 
-               </ul>
+        <h2 id="content" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">12. Reviews, Chat &amp; User Content</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li><strong>Reviews:</strong> Only buyers who have completed an order may submit a review. Reviews must be honest and free of offensive language.</li>
+            <li>Two rating dimensions are collected: <strong>product rating</strong> and <strong>seller rating</strong>, each 1 to 5 stars.</li>
+            <li>Reviews may be moderated or removed if they violate these Terms.</li>
+            <li><strong>Chat:</strong> Chat between a buyer and seller is private but may be reviewed by Ksoko staff for dispute resolution.</li>
+            <li>Do <strong>not</strong> share passwords, bank account details, or other sensitive information in chat.</li>
+            <li><strong>Your Content:</strong> You retain ownership of photos, text, and other content you upload. By uploading, you grant Ksoko a non-exclusive, worldwide, royalty-free licence to display, resize, and cache your content for the purpose of operating the marketplace.</li>
+        </ul>
 
-            <h2 id="content" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">12. Reviews, Chat &amp; User Content</h2>
-               <ul style="margin: 0 0 12px; padding-left: 22px;">
-                <li><strong>Reviews:</strong> Only buyers who have completed an order may submit a review. Reviews must be honest and free of offensive language.</li>
-                <li>Two rating dimensions are collected: <strong>product rating</strong> and <strong>seller rating</strong>, each 1 to 5 stars.</li>
-                <li>Reviews may be moderated or removed if they have offensive terms</li>
-                <li><strong>Chat</strong> Chat between a buyer and a seller is private but may be reviewed by Ksoko staff for dispute resolution.</li>
-                <li>Do <strong>not</strong> share passwords, bank account details, or other sensitive information in chat.</li>
-                <li><strong>Your Content:</strong> You retain ownership of photos, text and other content you upload. BY uploading, you grant Ksoko a non-exclusive worlwide, royalty free licence to display, resize, and cache your content for the purpose of operating the marketplace </li>
+        <h2 id="campaigns" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">13. Campaigns</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>Ksoko periodically hosts promotional campaigns (e.g., Black Friday, Back to School). Sellers may opt listings into a campaign, subject to eligibility criteria.</li>
+            <li>Campaign discounts apply only to the item's price; delivery fees are unaffected.</li>
+            <li>Ksoko may end a campaign early, reject a campaign entry, or remove a listing from a campaign at its discretion.</li>
+            <li>Discounts applied via a campaign are reinstated (the seller's original prices restored) when the campaign ends or the entry is withdrawn.</li>
+        </ul>
 
-               </ul>
+        <h2 id="fees" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">14. Fees &amp; Payments</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li><strong>Listing fees:</strong> Optional — only charged when a seller enables Pay on Delivery. The fee amount is shown clearly before payment (10% of item value, price × quantity).</li>
+            <li><strong>Platform commission:</strong> Ksoko does not currently charge commission on sales. Any future commission will be disclosed in advance.</li>
+            <li><strong>Payment processing:</strong> Standard M-Pesa or card processing fees are included in the checkout total where applicable.</li>
+            <li>Escrow-held funds are released to the seller's M-Pesa number after two-way delivery confirmation, or automatically 48 hours after "Delivered" status.</li>
+            <li>All prices and fees are in <strong>Kenyan Shillings (KES)</strong>.</li>
+        </ul>
 
-            <h2 id="campaigns" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 22px;">13. Campaigns</h2>
-              <ul style="margin: 0 0 12px; padding-left: 22px;">
-                <li>
-                    Ksoko periodically hosts promotional campaigns (eg., Black Friday, Back to School). Sellers may opt listing into a campaign, subject to eligibility criteria.
-                </li>
-                <li>Campaign discounts apply only to the item's price ; delivery fees are unaffected. </li>
-                <li>Ksoko may end a campaign early, reject a campaign entry, or remove a listing from a campaign at its discretion. </li>
-                <li>Discounts applied via a campaighn are reinstated (the sellers's original prices restored) when the campaign ends or the entry is withdrawn.</li>
-              </ul>
-            <h2 id="fees" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">14. Fees &amp; Payments</h2>
-              <ul style="margin: 0 0 12px; padding-left: 22px;">
-                <li><strong>Listing fees</strong> Optional - only charged when a seller enables Pay on Delivery. The fee amount is shown clearle before payment (5% of the total value)</li>
-                <li><strong>Platform Commission</strong> Ksoko charges a 5% commission on all the sales on the platform any changes to commision will be disclosed in advance. </li>
-                <li><strong>Payment processing</strong> Standard M-pesa or card processing are included in the checkout total where applicable</li>
-                <li>Escrow-held Funds are released to the seller's Mpesa number after two-way delivery confirmation , or automatically 48 hours after "Delivered" status</li>
-                <li>All prices and fees are in <strong>Kenyan Shilling (KES)</strong>.</li>
+        <h2 id="privacy" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">15. Privacy</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>We hash IP addresses and session keys using a private salt — we do not store raw IP addresses.</li>
+            <li>Search history is retained for <strong>90 days</strong>; page views for <strong>180 days</strong>.</li>
+            <li>Emails sent by Ksoko (verification codes, order updates, password resets) are queued and delivered through a third-party email provider; message bodies containing codes are wiped after successful delivery.</li>
+            <li>See our Privacy Policy (linked from the footer of every page) for full details of what we collect, how we use it, and your rights.</li>
+        </ul>
 
-              </ul>
-            
-            <h2 id="privacy" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">15. Privacy</h2>
-             <ul style="margin: 0 0 12px; padding-left: 22px;">
-                <li>We hash Ip adresses and session keys using a private salt - we do not store raw Ip addresses.</li>
-                <li>Search history is retained for <strong>90 days</strong>; page views for <strong>180 days</strong>.</li>
-                <li>Emails sent by Ksoko (Verification codes,  order updates, password resets) are queued and delivered through a third-party email provider; message bodies containing codes are wiped after successful delivery.</li>
-                <li>See our Privacy Policy (Linked from the footer of every page) for full details of what we collect, how we use it, and ypur rights.</li>
-             </ul>
+        <h2 id="termination" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">16. Termination</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>You may close your account at any time by contacting support.</li>
+            <li>Ksoko may suspend, limit, or terminate your account if you violate these Terms, engage in fraud, or harm other users.</li>
+            <li>Obligations (unpaid fees, pending disputes, ongoing orders) survive termination.</li>
+            <li>After termination, your listings and any active campaigns you joined are removed from the marketplace.</li>
+        </ul>
 
+        <h2 id="liability" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">17. Limitation of Liability</h2>
+        <p style="margin: 0 0 12px;">Ksoko is a <strong>marketplace</strong>. To the maximum extent permitted by Kenyan law:</p>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>We are <strong>not liable</strong> for the quality, safety, or legality of items listed by sellers.</li>
+            <li>We are <strong>not liable</strong> for seller misrepresentation, missed deliveries by third-party couriers, or losses arising from off-platform transactions.</li>
+            <li>Our maximum liability to you for any claim is limited to the total fees you have paid <strong>Ksoko</strong> in the 3 months preceding the claim.</li>
+            <li>We are not liable for indirect, incidental, or consequential damages, including lost profits or data.</li>
+            <li>Some jurisdictions do not allow certain disclaimers or limitations. In those cases, the limitation applies to the fullest extent permitted by law.</li>
+        </ul>
 
-            <h2 id="termination" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">16. Termination</h2>
-              <ul style="margin: 0 0 12px; padding-left: 22px;">
-                <li>You may close tour account at ant time by contacting support.</li>
-                <li>Ksoko may suspend, limit or terminate your account if you violate the Terms, engage in fraud, or harm other users. </li>
-                <li>Obligations (unpaid fees, pending disputes, ongoing orders) survive termination.</li>
-                <li>After termination, your listings and any active ,campaigns you joined are removed from the marketplace.</li>
+        <h2 id="changes" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">18. Changes to Terms</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li>We may update these Terms from time to time. The "Last updated" date at the top of this page reflects the most recent version.</li>
+            <li><strong>Material changes</strong> will be notified via email or a prominent in-app banner at least 7 days before they take effect.</li>
+            <li>Continued use of Ksoko after a change means you accept the updated Terms.</li>
+            <li>If you do not agree with the updated Terms, you must stop using Ksoko and close your account.</li>
+        </ul>
 
-              </ul>
-            
-              <h2 id="liability" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">17. Limitation of Liability</h2>
-                   <p style="margin: 0 0 12px;">Ksoko is a <strong>Marketplace</strong>. To the maximum extent permitted by kenyan law:</p>
-                     <ul style="margin: 0 0 12px; padding-left: 22px;">
-                        <li>We are <strong>not liable</strong> for seller misrepresentation,missed deliveries by third-party couriers, or losses arising from off-platform transactions.</li>
-                        <li>Our maximum liability to you for any claim is limited to the total fees you have paid <strong>Ksoko</strong> in the 3 months preceding claim</li>
-                        <li>We are not liable for indirect, incidental or consequential damages, including lost profits or data.</li>
-                        <li>Some jurisdictions do not allow certain disclaimers or limitations. in those cases, the limitation applies to the fullest extent permited by the law</li>
-                     </ul>
+        <h2 id="law" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">19. Governing Law &amp; Contact</h2>
+        <p style="margin: 0 0 12px;">
+            These Terms are governed by the laws of the <strong>Republic of Kenya</strong>. Any dispute arising out of or in connection with these Terms shall be resolved exclusively in the courts of Kenya. Nothing in these Terms limits your rights under the Kenya Consumer Protection Act or the Data Protection Act, 2019.
+        </p>
+        <p style="margin: 0 0 12px;">Questions about these Terms? Contact us at:</p>
+        <ul style="margin: 0 0 20px; padding-left: 22px;">
+            <li>📧 <a href="mailto:support@ksoko.onrender.com" style="color: var(--orange);">support@ksoko.onrender.com</a></li>
+            <li>💬 <a href="{% url 'help_centre' %}" style="color: var(--orange);">Help Centre</a></li>
+            <li>🏢 Post: Ksoko, [physical address to be added], Nairobi, Kenya</li>
+            <li>📄 Business Registration: [KRA PIN / Reg No. to be added]</li>
+        </ul>
 
-                <h2 id="changes" style="font-size: 20px; font-weight: 800; margin: 0 0 12px ; padding-top: 16px;">18. Changes to Terms</h2>
-                   <ul style="margin: 0 0 12px; padding-left: 22px;">
-                    <li>We may update these Terms from time to time. The "last updated" date on the top of this page reflects the most recent version.</li>
-                    <li><strong>Material Changes</strong> will be notified via emailor a prominent in-app banner atleast 7 days before they take effect.</li>
-                    <li>Continued use of Ksoko after a change means you accept the updated Terms.</li>
-                    <li>If you do not afree with the updated Terms, you must stop using Ksoko and close your account.</li>
-                   </ul>
-                
-                <h2 id="law" style="font-size: 20px; font-weight: 800; margin: 0 0 12px ; padding-top: 16px;">19. Governing Law &amp; Contact</h2>
-                   <p style="margin: 0 0 12px;">
-                     These Terms are governed by the law of the <strong>Republic of Kenya</strong>. Any dispute arising out of or connection with these terms shall be solved exclusively in the courts of Kenya. Nothing in these Terms limits your rights under the Kenya Consumer Protection Act or the Data Protection Act, 2019.
-                   </p>
-                   <p style="margin: 0 0 12px;">Questions about these terms? Contact us at:</p>
-                    <ul style="margin: 0 0 12px; padding-left: 22px;">
-                         <li>📧 <a href="mailto:support@ksoko.co.ke" style="color: var(--orange);">support@ksoko.co.ke</a></li>
-                         <li>💬 <a href="{% url 'help_centre' %}" style="color: var(--orange);">Help Centre</a></li>
-                         <!-- <li>🏢 Post: Ksoko, [physical address to be added], Nairobi, Kenya</li>
-                          <li>📄 Business Registration: [KRA PIN / Reg No. to be added]</li> -->
-                    </ul>
-
-                    <div style="border-top: 1px solid var(--line); margin-top: 32px; padding-top: 16px; font-size: 13px; color: var(--muted);">
-                        © {% now "Y" %} Ksoko. All rights reserved. These Terms were last reviewed on <strong>December 2026</strong>. If any provision of these Tearms is found to be un enforced, the remaining provisions remain in full force and effect
-                                   
-                    </div>
-
-
+        <div style="border-top: 1px solid var(--line); margin-top: 32px; padding-top: 16px; font-size: 13px; color: var(--muted);">
+            © {% now "Y" %} Ksoko. All rights reserved. These Terms were last reviewed on
+            <strong>December 2026</strong>. If any provision of these Terms is found to be unenforceable, the remaining provisions remain in full force and effect.
+        </div>
 
     </div>
 
