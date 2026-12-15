@@ -11,6 +11,9 @@ urlpatterns = [
     path("help/", views.help_centre, name="help_centre"),
     path("support/tickets/create/", views.submit_ticket, name="submit_ticket"),
 
+    #------ terms of service ------
+    path("terms/", views.terms_of_service, name="terms_of_service"),
+
     path("listings/", views.listing_list, name="listing_list"),
     path("listings/<int:pk>/", views.listing_detail, name="listing_detail"),
     path("sell/", views.create_listing, name="sell"),

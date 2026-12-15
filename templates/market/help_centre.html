@@ -311,6 +311,7 @@
           <a href="{% url 'listing_list' %}?category=phones" class="hover:text-[#F5820D]">Phones</a>
           <a href="{% url 'listing_list' %}?type=auction" class="hover:text-[#F5820D]">Auctions</a>
           <a href="{% url 'sell' %}" class="hover:text-[#F5820D]">Sell an item</a>
+          <a href="{% url 'terms_of_service' %} " class="hover:text-[#f5820D]">Terms of Service</a>
           {% if user.is_staff %}
             <a href="{% url 'dashboard' %}" class="hover:text-[#F5820D]">Dashboard</a>
           {% endif %}

@@ -501,3 +501,8 @@ def submit_ticket(request):
         logger.exception("Could not mirror support ticket %s to the support inbox", ticket.pk)
 
     return JsonResponse({"ok": True, "ticket_id": ticket.pk})
+
+
+def terms_of_service(request):
+    """User Agreement (Terms of Service) page."""
+    return render(request, "market/terms_of_service.html")
