@@ -28,6 +28,7 @@ from .security import ip_hash, mask_email, privacy_hash
 from .throttle import limited, too_many
 from .verification import Purpose
 
+
 PENDING_SECONDS = 15 * 60
 MAX_KNOWN_IPS = 20
 
@@ -78,6 +79,7 @@ def register(request):
             _start(request, user, Purpose.REGISTER, nxt)
             return redirect("verify")
     return render(request, "registration/register.html", {"form": form, "next": nxt})
+
 
 
 def login_view(request):

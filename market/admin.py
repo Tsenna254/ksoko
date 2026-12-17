@@ -8,6 +8,7 @@ from .models import FilterOption, FilterParameter, ListingAttribute
 
 from .models import (Bid, Campaign, CampaignEntry, CartItem, Category, Listing, ListingImage, MediaAsset, Order,
                      PageView, Payment, Review, SearchEvent, SiteSettings, Watch)
+from .models import IPActivityLog, KnownIP
 
 
 class ListingAttributeInline(admin.TabularInline):
@@ -392,3 +393,142 @@ class SupportTicketAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+    
+from .models import IPActivityLog  # noqa: E402
+
+
+@admin.register(IPActivityLog)
+class IPActivityLogAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "event", "ip_short", "user", "username_attempted", "path")
+    list_filter = ("event", "created_at")
+    search_fields = ("ip_hash", "username_attempted", "user__username", "path")
+    date_hierarchy = "created_at"
+    readonly_fields = [f.name for f in IPActivityLog._meta.fields]
+    list_per_page = 100
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="IP (hashed)")
+    def ip_short(self, obj):
+        return (obj.ip_hash[:12] + "…") if obj.ip_hash else "-"
+
+    # --- Dashboard replaces the default changelist on clean entry ---
+    def changelist_view(self, request, extra_context=None):
+        if not request.GET:
+            return self._dashboard_view(request)
+        return super().changelist_view(request, extra_context)
+
+    def _dashboard_view(self, request):
+        from datetime import timedelta
+        from django.db.models import Count, Q
+        from django.shortcuts import render
+        from django.utils import timezone
+
+        now = timezone.now()
+        day, week, month = now - timedelta(days=1), now - timedelta(days=7), now - timedelta(days=30)
+        qs = IPActivityLog.objects.all()
+        today_qs = qs.filter(created_at__gte=day)
+        week_qs = qs.filter(created_at__gte=week)
+
+        stats = {
+            "unique_ips_24h": today_qs.exclude(ip_hash="").values("ip_hash").distinct().count(),
+            "unique_ips_7d": week_qs.exclude(ip_hash="").values("ip_hash").distinct().count(),
+            "unique_ips_30d": qs.filter(created_at__gte=month).exclude(ip_hash="").values("ip_hash").distinct().count(),
+            "logins_24h": today_qs.filter(event=IPActivityLog.Event.LOGIN_SUCCESS).count(),
+            "fails_24h": today_qs.filter(event=IPActivityLog.Event.LOGIN_FAIL).count(),
+            "total_events_7d": week_qs.count(),
+        }
+
+        top_ips = list(
+            week_qs.exclude(ip_hash="")
+            .values("ip_hash")
+            .annotate(
+                total=Count("id"),
+                fails=Count("id", filter=Q(event=IPActivityLog.Event.LOGIN_FAIL)),
+                logins=Count("id", filter=Q(event=IPActivityLog.Event.LOGIN_SUCCESS)),
+                users=Count("user", distinct=True),
+            )
+            .order_by("-total")[:25]
+        )
+
+        suspicious = list(
+            today_qs.filter(event=IPActivityLog.Event.LOGIN_FAIL).exclude(ip_hash="")
+            .values("ip_hash")
+            .annotate(fails=Count("id"), attempts=Count("username_attempted", distinct=True))
+            .filter(fails__gte=3)
+            .order_by("-fails")[:20]
+        )
+
+        recent_fails = list(
+            today_qs.filter(event=IPActivityLog.Event.LOGIN_FAIL)
+            .exclude(ip_hash="").order_by("-created_at")[:30]
+        )
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "IP Activity Monitoring",
+            "stats": stats,
+            "top_ips": top_ips,
+            "suspicious": suspicious,
+            "recent_fails": recent_fails,
+            "opts": IPActivityLog._meta,
+            "app_label": IPActivityLog._meta.app_label,
+        }
+        return render(request, "admin/market/ip_activity_dashboard.html", context)
+
+    def get_urls(self):
+        from django.urls import path
+        urls = super().get_urls()
+        custom = [
+            path(
+                "ip/<str:ip_hash>/",
+                self.admin_site.admin_view(self._drilldown_view),
+                name="market_ipactivitylog_drilldown",
+            ),
+        ]
+        return custom + urls
+
+    def _drilldown_view(self, request, ip_hash):
+        from datetime import timedelta
+        from django.shortcuts import render
+        from django.utils import timezone
+
+        events = list(
+            IPActivityLog.objects
+            .filter(ip_hash=ip_hash)
+            .select_related("user")
+            .order_by("-created_at")[:200]
+        )
+
+        now = timezone.now()
+        day, week = now - timedelta(days=1), now - timedelta(days=7)
+        base_qs = IPActivityLog.objects.filter(ip_hash=ip_hash)
+
+        summary = {
+            "total": base_qs.count(),
+            "last_24h": base_qs.filter(created_at__gte=day).count(),
+            "last_7d": base_qs.filter(created_at__gte=week).count(),
+            "unique_users": base_qs.exclude(user=None).values("user").distinct().count(),
+            "failures": base_qs.filter(event=IPActivityLog.Event.LOGIN_FAIL).count(),
+        }
+
+        known_ips = list(
+            KnownIP.objects.filter(ip_hash=ip_hash)
+            .select_related("user").order_by("-last_seen")[:50]
+        )
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": f"IP activity — {ip_hash[:12]}…",
+            "ip_hash": ip_hash,
+            "events": events,
+            "summary": summary,
+            "known_ips": known_ips,
+            "opts": IPActivityLog._meta,
+            "app_label": IPActivityLog._meta.app_label,
+        }
+        return render(request, "admin/market/ip_activity_drilldown.html", context)

@@ -76,6 +76,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "market.middleware.HealthCheckMiddleware",
+    "csp.middleware.CSPMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -315,3 +316,22 @@ WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "254712345678")
 
 # ---- Support Email ----
 SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@ksoko.onrender.com")
+
+#------ csp-------
+
+CSP_DEFAULT_SRC = ("'self'",)
+CSP_SCRIPT_SRC = (
+    "'self'",
+    "cdn.tailwindcss.com",
+    "cdn.jsdelivr.net",
+    "unpkg.com",
+    "unpkg.com",
+    "'unsafe-eval'",
+    "'unsafe-inline'",
+)
+
+CSP_STYLE_SRC = ("'self'", "'unsafe-inline'", "'font.googleapis.com'", "cdn.jsdelivr.ney")
+CSP_FONT_SRC = ("'self", "fonts.gstatic.com")
+CSP_IMG_SRC = ("'self'", "data", "https:")
+CSP_CONNECT_SRC = ("'self'",)
+CSP_FRAME_ANCESTORS = ("'none'",)

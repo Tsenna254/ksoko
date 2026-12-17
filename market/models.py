@@ -338,29 +338,25 @@ class Order(models.Model):
     def confirm_delivery(self, role):
         """Role can be 'seller' or 'buyer'."""
         now = timezone.now()
-        if role == 'seller':
+        if role == "seller":
             self.seller_confirmed_delivery = True
             self.seller_confirmed_at = now
-        elif role == 'buyer':
+        elif role == "buyer":
             self.buyer_confirmed_delivery = True
             self.buyer_confirmed_at = now
 
-        # If both have confirmed, mark as COMPLETED
         if self.buyer_confirmed_delivery and self.seller_confirmed_delivery:
             self.status = self.Status.COMPLETED
             self.completed_at = now
-
-            # Trigger business limit evaluation
             if hasattr(self.seller, "security"):
                 self.seller.security.evaluate_business_status()
         else:
-            # If only one confirms, it's awaiting the other
             self.status = self.Status.AWAITING_BUYER
 
         self.save(update_fields=[
             "status", "completed_at",
             "buyer_confirmed_delivery", "buyer_confirmed_at",
-            "seller_confirmed_delivery", "seller_confirmed_at"
+            "seller_confirmed_delivery", "seller_confirmed_at",
         ])
         return self.status == self.Status.COMPLETED
 
@@ -821,42 +817,33 @@ class AccountSecurity(models.Model):
         """Checks if the seller has exceeded limits and needs to upgrade."""
         completed_orders = Order.objects.filter(seller=self.user, status=Order.Status.COMPLETED)
 
-        # 1. Calculate Volume (Only items <= 60,000)
         eligible_orders = completed_orders.filter(amount__lte=60000)
-        eligible_volume = eligible_orders.aggregate(total=Sum('amount'))['total'] or Decimal("0.00")
+        eligible_volume = eligible_orders.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
         self.total_sales_volume = eligible_volume
 
-        # 2. Calculate Category Sales Counts (Summing quantities)
-        category_counts = completed_orders.values('listing__category').annotate(
-            total_sold=Sum('quantity')
+        category_counts = completed_orders.values("listing__category").annotate(
+            total_sold=Sum("quantity")
         )
-        has_exceeded_category_limit = any(item['total_sold'] > 4 for item in category_counts)
+        has_exceeded_category_limit = any(item["total_sold"] > 4 for item in category_counts)
 
-        # 3. Apply Logic
         if self.business_status == self.BusinessStatus.INDIVIDUAL:
             if eligible_volume >= Decimal("200000.00") or has_exceeded_category_limit:
                 self.business_status = self.BusinessStatus.REQUIRES_BUSINESS
-
-                # --- CHECK FOR FRAUD RING ---
                 self.check_for_fraud_ring()
-                # ----------------------------
 
         self.save(update_fields=["total_sales_volume", "business_status", "is_potential_fraud"])
 
     def check_for_fraud_ring(self):
         """Checks if 3+ accounts hit the limit from the same IP and flags them."""
-        # Get the most recent IP this user used
-        recent_ip = self.user.known_ips.order_by('-last_seen').first()
+        recent_ip = self.user.known_ips.order_by("-last_seen").first()
         if not recent_ip:
             return
 
-        # Find other users who have also hit the limit from the same IP
         other_flagged_users = AccountSecurity.objects.filter(
             business_status=self.BusinessStatus.REQUIRES_BUSINESS,
-            user__known_ips__ip_hash=recent_ip.ip_hash
+            user__known_ips__ip_hash=recent_ip.ip_hash,
         ).exclude(user=self.user)
 
-        # If this user + 2 others (3 total) share the IP, flag everyone
         if other_flagged_users.count() >= 2:
             self.is_potential_fraud = True
             for sec in other_flagged_users:
@@ -1124,3 +1111,104 @@ class SupportTicket(models.Model):
 
     def __str__(self):
         return f"Ticket #{self.pk} — {self.category} ({self.get_status_display()})"
+
+
+# ---- IP Activity Log (for the admin monitoring dashboard) ---------------------------------
+
+class IPActivityLog(models.Model):
+    """Every security-relevant IP event: login attempts, registration, admin access."""
+
+    class Event(models.TextChoices):
+        LOGIN_SUCCESS = "login_success", "Login success"
+        LOGIN_FAIL = "login_fail", "Login failed"
+        LOGOUT = "logout", "Logout"
+        REGISTER = "register", "Registration"
+        SUSPICIOUS = "suspicious", "Suspicious activity"
+
+    ip_hash = models.CharField(max_length=40, db_index=True)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="ip_activity",
+    )
+    username_attempted = models.CharField(max_length=150, blank=True)
+    event = models.CharField(max_length=20, choices=Event.choices, db_index=True)
+    path = models.CharField(max_length=200, blank=True)
+    detail = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["ip_hash", "-created_at"]),
+            models.Index(fields=["event", "-created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.get_event_display()} @ {self.ip_hash[:8]}…"
+
+
+# ---- Login/registration IP activity signals -----------------------------------------------
+
+from django.contrib.auth.signals import (
+    user_logged_in, user_logged_out, user_login_failed,
+)
+
+
+def _ip_hash(request):
+    """Lazy wrapper — avoids a top-level import of security.ip_hash."""
+    from .security import ip_hash
+    return ip_hash(request)
+
+
+def _limited(request, name, limit, seconds):
+    """Lazy wrapper — avoids a top-level import of throttle.limited."""
+    from .throttle import limited
+    return limited(request, name, limit, seconds)
+
+
+@receiver(user_logged_in)
+def _record_login_success(sender, request, user, **kwargs):
+    if not request:
+        return
+    try:
+        IPActivityLog.objects.create(
+            ip_hash=_ip_hash(request),
+            user=user,
+            event=IPActivityLog.Event.LOGIN_SUCCESS,
+            path=request.path[:200],
+        )
+    except Exception:
+        pass  # never break login because of an activity-log write
+
+
+@receiver(user_logged_out)
+def _record_logout(sender, request, user, **kwargs):
+    if not request or not user:
+        return
+    try:
+        IPActivityLog.objects.create(
+            ip_hash=_ip_hash(request),
+            user=user,
+            event=IPActivityLog.Event.LOGOUT,
+            path=request.path[:200],
+        )
+    except Exception:
+        pass
+
+
+@receiver(user_login_failed)
+def _record_login_fail(sender, credentials, request, **kwargs):
+    if not request:
+        return
+    try:
+        # Cap at 30 failed-login rows per minute per session — stops brute-force log flooding
+        if _limited(request, "ipfail_log", 30, 60):
+            return
+        IPActivityLog.objects.create(
+            ip_hash=_ip_hash(request),
+            username_attempted=(credentials.get("username") or "")[:150],
+            event=IPActivityLog.Event.LOGIN_FAIL,
+            path=request.path[:200],
+        )
+    except Exception:
+        pass
