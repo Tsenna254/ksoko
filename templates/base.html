@@ -207,7 +207,7 @@
                     <a href="#">About Us</a>
                     <a href="{% url 'help_centre' %}">Help Center</a>
                     <a href="{% url 'terms_of_service' %}">Terms of Service</a>
-                    <a href="#">Privacy Policy</a>
+                    <a href="{% url 'privacy_policy'%}">Privacy Policy</a>
                 </div>
             </div>
             <p style="margin-top: 24px; font-size: 12px; border-top: 1px solid #3E2723; padding-top: 16px; text-align: center;">
@@ -428,7 +428,31 @@
             } catch (err) {
                 console.error('Chat send error:', err);
             }
+            function acceptCookies() {
+    document.cookie = "ksoko_cookies_ok=1; max-age=31536000; path=/; SameSite=Lax";
+    document.getElementById("cookie-consent").classList.remove("show");
+}
+if (!document.cookie.includes("ksoko_cookies_ok=1")) {
+    document.addEventListener("DOMContentLoaded", function () {
+        setTimeout(function () {
+            document.getElementById("cookie-consent").classList.add("show");
+        }, 1200);
+    });
+}
         }
     </script>
+   <div id="cookie-consent" class="cookie-consent" role="dialog" aria-live="polite" aria-label="Cookie notice">
+    <div class="cc-body">
+        <div class="cc-icon">🍪</div>
+        <div class="cc-text">
+            We use cookies to keep you signed in and remember your preferences.
+            See our <a href="{% url 'privacy_policy' %}">Privacy Policy</a> for details.
+        </div>
+    </div>
+    <div class="cc-actions">
+        <a href="{% url 'privacy_policy' %}" class="ghost" style="text-align:center; text-decoration:none;">Learn more</a>
+        <button type="button" class="solid" onclick="acceptCookies()">Accept</button>
+    </div>
+</div>
 </body>
 </html>

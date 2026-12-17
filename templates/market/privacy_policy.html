@@ -1,0 +1,261 @@
+{% extends "base.html" %}
+{% block title %}Privacy Policy -Ksoko {% endblock %}
+
+{% block content %}
+<style>
+    .toc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 14px; }
+    .toc-link {
+        display: block; color: var(--ink); text-decoration: none;
+        padding: 6px 10px; border-radius: 8px;
+        transition: background 0.15s ease, color 0.15s ease;
+    }
+    .toc-link:hover { background: #FFF7ED; color: #D96B00; }
+    .back-link { font-size: 13px; color: var(--muted); text-decoration: none; transition: color 0.15s ease; }
+    .back-link:hover { color: var(--orange); }
+    .summary-link { color: #D96B00; font-weight: 600; text-decoration: none; }
+    .summary-link:hover { text-decoration: underline; }
+    .legal-body h2[id] { scroll-margin-top: 120px; }
+    .legal-body h2[id]:target { animation: highlight-flash 1.2s ease; }
+    @keyframes highlight-flash {
+        0%   { background-color: #FFF7ED; border-radius: 8px; padding: 4px 8px; margin: -4px -8px; }
+        100% { background-color: transparent; }
+    }
+    @media (max-width: 600px) { .toc-grid { grid-template-columns: 1fr; } }
+</style>
+
+
+<div class="wrap" style="max-width: 900px; margin: 32px auto 80px; padding: 0 2 0px;">
+    <div style="margin-bottom: 24px;">
+        <a href="{% url 'home' %}" class="back-link">← Back to Ksoko</a>
+        <h1 style="font-size: 32px; font-weight: 800; margin: 12px 0 8px;">Privacy Policy</h1>
+        <p style="color: var(--muted); font-size: 14px;">
+            This Privacy Policy explains what data Ksoko collects, why we collectit, and how you can control it.
+        </p>
+    </div>
+
+    <div class="scard" style="border-radius: 16px; padding: 20px 24px; margin-bottom: 24px; background: #FFF7ED; border: 1px solid #F5820D33;">
+        <div style="font-size: 12px; font-weight: 700; color: #D96B00; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;">In plain English</div>
+        <ul style="margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; color:var(--ink);">
+            <li><strong>We do not sell ypur data.</strong>Ever.</li>
+            <li><strong>We never strore your raw IP address.</strong> We hash it with a private salt.</li>
+            <li><strong>We do not use advertising trackers.</strong> No Google Analytics, no pixels, no third-party ad cookies</li>
+            <li><strong>Your data is shared only to run the marketplace:</strong> Safaricom (M-Pesa), couriers (delivery) and our email/hosting providers</li>
+            <li><strong>You can request deletion of your account and personal data at any time.</strong></li>
+            <li><strong>Questions?</strong> <a href="{% url 'help_centre' %}" class="summary-link">Help Centre</a> or <a href="mailto:annest.mwangi@gmail.com" class="summary-link">support@ksoko.co.ke</a></li>
+
+        </ul>
+    </div>
+
+    <div style="font-size: 13px; color: var(--muted); margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--line);">
+        <strong>Last updated</strong> December 2026 . <strong>Effective:</strong> December 15, 2026
+    </div>
+
+    <!--table of contents-->
+    <div class="scard" style="border-radius: 16px; padding: 20px 24px; margin-bottom: 24px;">
+        <div style="font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; ">Contents</div>
+        <div class="toc-grid">
+            <a href="#introduction" class="toc-link">1. Introduction</a>
+            <a href="#collect" class="toc-link">2. Information We Collect</a>
+            <a href="#use" class="toc-link">3. How We Use Your Information</a>
+            <a href="#basis" class="toc-link">4. Legal Basis for Processing</a>
+            <a href="#share" class="toc-link">5. Who We Share Information With</a>
+            <a href="#retention" class="toc-link">6. Data Protection</a>
+            <a href="#protect" class="toc-link">7. How We Protect Your Data</a>
+            <a href="#rights" class="toc-link">8. Your Rights</a>
+            <a href="#cookies" class="toc-link">9. Cookies</a>
+            <a href="#children" class="toc-link">10. Children's Privacy</a>
+            <a href="#changes" class="toc-link">9. Changes to This Policy</a>
+            <a href="contact" class="toc-link">9. Contact Us </a>
+
+
+
+        </div>
+    </div>
+        
+    <!--body-->
+    <div class="scard legal-body" style="border-radius: 16px; padding: 32px; line-height: 1.75; font-size: 15px;">
+        <h2 id="introduction" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">1. Introduction</h2>
+        <p style="margin: 0 0 12px;">
+            Ksoko  operrates the marketplace at <strong>Ksoko.co.ke</strong> and the ksoko mobile app. we are the <strong>data controller</strong> for the personal information described in this policy.
+        </p>
+        <p style="margin: 0 0 20px;">
+            This policy is written to comply wiyh the <strong>Kenya Data Protection Act, 2019</strong> (DPA 2019). Wher the DPA is silent, we follow generally accepted data protection principles (minimisation, purpose limitation, transparency and security). If you use Ksoko outside Kenya, note that your data will be processed in Kenya.
+        </p>
+
+        <h2 id="collect" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">2. Information We Collect</h2>
+        <p style="margin: 0 0 12px;"><strong>2.1 Account Information</strong></p>
+        
+        <ul style="margin: 0 0 12px;padding-left: 22px;">
+            <li><strong>Username</strong> - displayed on listings, reviews and chats. Case-insensitive.</li>
+            <li><strong>Email address</strong> - used for sign-in codes, order updates and password resets.</li>
+            <li><strong>Password</strong> - stored only as a cryptographic hash (never in plain text).</li>
+            <li><strong>Email Verification status</strong> - whether your email has been verified.</li>
+        </ul>
+
+        <p style="margin: 0 0 12px;"><strong>2.2 Security and access information</strong></p>
+
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li><strong>Hashed Ip Addresses</strong> - we store an HMAC-SHA256 hash of your IP (salted with a private server-side key). <em>We do not store your rawIP address.</em> Used for rate limiting, known-network detection and fraud prevention.</li>
+            <li><strong>Sign-in history</strong> - which known networks you have signed in from and when.</li>
+            <li><strong>Verification codes</strong> - the code itself is not stored; only a keyed hash is retained until it expires.</li>
+            <li><strong>Session identifiers</strong> - we store a hash pf your session key for analitics, not the raw key.</li>
+        </ul>
+
+        <p style="margin: 0 0 12px;"><strong>2.3 Treansaction information</strong></p>
+
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li><strong>Orders</strong> - items purchased, quantities, prices, delivery address, delivery phone, timestamps, tracking numbers, courier waybills.</li>
+            <li><strong>Listings</strong> - title, description, category, photos,condition, price, quantity, brand/model attributes.</li>
+            <li><strong>Payments</strong> - payment method, amount, M-Pesa phone number, M-pesa Confirmation code, status.</li>
+            <li><strong>Reviews</strong> - product and seller ratings, comments.</li>
+            <li><strong>Chats</strong> - messages exchanged between buyers and sellers about an order.</li>
+            <li><strong>Support interactions</strong> - messages you send viathe Help centre or support chat.</li>
+        </ul>
+        <p style="margin: 0 0 12px;"><strong>2.4 Content you upload</strong></p>
+
+        <ul style="margin: 0 0 12px ; padding-left: 22px;">
+            <li>Listing Photos, brand logos (super vendors only), and any media you submit.</li>
+            <li>Message bodies submitted to customer support.</li>
+        </ul>
+        <p style="margin: 0 0 12px;"><strong>2.5 Usage information</strong></p>
+        <ul style="margin: 0 0 20px ; padding-left: 22px;">
+            <li><strong>Page Views</strong> -  the URL you visited, a hash of your session, an anonymous vistor ID, and the timestamp.</li>
+            <li><strong>Search history</strong> - the query you entered, which category you searched in, and how many results were returned.</li>
+            <li><strong>Cart activity</strong> - items you add to or remove from your cart. </li>
+        </ul>
+
+        <h2 id="use" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">3. How We Use Your Information</h2>
+        <ul style="margin: 0 0 20px; padding-left: 22px;">
+            <li><strong>To run your account</strong> - sugn you in, verify your email, and reset your password.</li>
+            <li><strong>To process orders</strong> - create orders, hold escrow funds, coodinate delivery, and release payouts.</li>
+            <li><strong>To run Pay on Delivery</strong> - charge the seller's listing fee, track delivery failure counts, and disable COD after repeated failures.</li>
+            <li><strong>To run auctions</strong> - accept bids, enforce minimum bid increments and notify winning bidders.</li>
+            <li><strong>To enforce business limits</strong> - check whether a seller has crossed the sales threshold and whether mulitiple accounts from the same network are evading those limits.</li>
+            <li><strong>To resolve disputes</strong> - allow Ksoko staff to review chat messages and order history when a buyer or a seller raises a dispute.</li>
+            <li><strong>To prevent Abuse</strong> - rate limits, spam detection and fraud flaging.</li>
+            <li><strong>To improve the site</strong> - aggregate analytics (never used to identify you personally)</li>
+            <li><strong>To comply with the law</strong> - record-keeping for tax and legal obligations.</li>
+        </ul>
+
+        <h2 id="basis" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">4. Legal Basis for Processing</h2>
+        <p style="margin: 0 0 12px;">Under DPA2019, we process your data on the following bases:</p>
+        <ul style="margin: 0 0 20px; padding-left: 22px;">
+            <li><strong>Contact</strong> - processing your orders, holding scrow, delivering items and releasing seller payouts. Without this data we cannot complete a sale.</li>
+            <li><strong>Legitimate intrests</strong> - preventing fraud,enforcing marketplace rules, resolving disputes and securing the platform. We balance these against your rights and never use them to send marketing.</li>
+            <li><strong>Consent</strong> - for any feature that requires it (for example, optional marketing emails, if we ever introdice them). you withdraw consent at any time.</li>
+
+        </ul>
+        <h2 id="share" style="font-size: 20px; font-weight: 800 ; margin: 0 0 12px ; padding-top: 16px;">5. Who We Share Iformation with</h2>
+        <p style="margin: 0 0 12px;">We <strong>do not sell</strong> your personal information. We share it only with the patners required to run the marketplace:</p>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li><strong>Safaricom (M-pesa/Daraja API)</strong> - to sendSTK psh prompts, recieve payment confirmations and process refunds. We share your phone number, amount and unique reference.</li>
+            <li><strong>Couriers </strong> G4S, Wells Fargo, Fargo or other kenyan couriers. We share the buyer's name, delivery address, and phone number so the parcel can be delivered.</li>
+            <li><strong>Email delivery</strong> - Brevo . We share your email address and the message body. Message bodies containing codes are wiped from our database once the email has been delivered.</li>
+            <li><strong>Hosting infrastructure</strong> - Render,Aiven and cloudflare . these providers process data on our behalf under standart data processing terms.</li>
+            <li><strong>Law enforcement</strong> - only when required by a valid legal request or court order under Kenyan law.</li>
+            <li><strong>Sellers</strong> - when you buy an item, we share your username, delivery address and phone number with the seller so that the order can be fulfilled.</li>
+            <li><strong>Buyers</strong> - when you sell an item , the buyer cc see your username, listing details and courier waybill you provide.</li>
+        </ul>
+        <p style="margin: 0 0 20px;">
+            <strong>No advertising partners. No analytics companies. No data brockers.</strong>
+        </p>
+
+        <h2 id="retention" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">6. Data Retention</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li><strong> Active Account data</strong> - kept as long as you use Ksoko.</li>
+            <li><strong> Search history</strong> - deleted after <strong>90 days</strong>.</li>
+            <li><strong> Page views</strong> deleted after <strong>180 days</strong>.</li>
+            <li><strong> Outbound email records</strong> - deleted after <strong>14 days</strong> ( and message bodies containing codes are wiped immediately after sending).</li>
+            <li><strong> Verification codes</strong> - deleted when they expire or after being used.</li>
+            <li><strong> order and payment records</strong> - kept for <strong>7 years</strong> to comply with Kenyan tax and consumer-protection laws, even if you close your account.</li>
+            <li><strong> Audit logs</strong> - kept indefinitely for security and dispute purposes, with actor identity salted and hashed where possible.</li>
+            <li><strong> Closed accounts</strong> -  personally identifying fields (name, email, phone, address) are scrubbed within <strong>30 days</strong> pf your deletion request. order records remain but are anonymised.</li>
+        </ul>
+        <p style=" margin: 0 0 12px;">
+            our automated housekeeping runs every minute and every hour,deleting expired data as described above.
+        </p>
+        
+        <h2 id="protect" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">7. How We protext Your Data</h2>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li><strong>HTTPS everywhere</strong> - all traffic is encrypted with TLS. HTTP requests are redirected to HTTPS. HSTS is enabled, and we submit to the browser prelod list.</li>
+            <li><strong>Passwords are hashed</strong> - using Django's PBKDF2 with a per-password salt. We never see your plain-text password.</li>
+            <li><strong>IP addresses are hashed</strong> -  using HMAC-SHA256 with a server-side salt. The salt is separate from the Django secret key, so leaking one does not compromise the other.</li>
+            <li><strong>Session cookies</strong> are <code>HttpOnly</code> (Javascript cannot read them), <code>secure</code> (only sent over HTTOS), and <code>samesite=lax</code> (blocks cross-site attacks).</li>
+            <li><strong>Escrow protection</strong>- funds are only released after both the buyer and seller confirm delivery. Disputed orders freeze funds.</li>
+            <li><strong>Rate limiting</strong> - login, sign-up, messaging, chat and password reset are all rete-limited per session and per IP hash.</li>
+            <li><strong>Two-step verification on new networks</strong> -  sighing in from a new networks we have not seen before requires a xode emailed to you.</li>
+            <li><strong>Audit trail</strong> - staff actions on sensitive data (payment confirmation, business approvals, super vendor grants) are logged.</li>
+            <li><strong> Data isolation</strong> - buyers and sellers only see their own orders . there is no endpoint that lets one user read another user's without an order relationship. </li>
+        </ul>
+
+        <p style="margin: 0 0 20px;">
+            Despite this safeguards, no online sevice is 100% immune to compromise. If we ever experience a data breach tha affects you, we will notify you and the office of the data Orotection Commisioner within 72 hours, as required by DPA 2019.
+        </p>
+        
+        <h2  id="rights" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">8. Your Rights</h2>
+        <p style="margin: 0 0 12px;">Under the Kenya Data Prorection Act, 2019, you have the right to:</p>
+        <ul style="margin: 0 0 12px ; padding-left: 22px;">
+            <li><strong>Be informed</strong> - about what data we collect and why (this page).</li>
+            <li><strong>Access</strong> - request a copy of the personal data we hould about you.</li>
+            <li><strong>Rectification</strong> - correct inaccurate data. Most fielsd can be updated in your account setting ; the rest via support.</li>
+            <li><strong>Easure</strong>  - request deletion of your account and personal data . order records are retained for tax purposes are anonymised.</li>
+            <li><strong>Restriction</strong> - request that we stop processing your data while a dispute is reviewed.</li>
+            <li><strong>Portability</strong> - recieve your data in a structured, machine-readable format (we provide JSON) </li>
+            <li><strong>Object</strong> - object to processing based on legitimate interests.</li>
+            <li><strong>Withdraw consent</strong> - at any time, for any feature that relies on consent.</li>
+
+        </ul> 
+        <p style="margin: 0 0 12px;">
+            To exercise any of the rights, email <a href="mailtp.annest.mwangi@gmail.com" style="color: var(--orange);">support@ksoko.co.ke</a> from the address associated with your account . We aim to respond within <stong>24 hours</stong>.
+        </p>
+        <p style="margin: 0 0 20px;">
+            If ypu believe  we have no handled your request correctly, you have the right to complain to the <strong>Pffice of the Data Protection Commissioner</strong> at <em>odpc.go.ke</em>
+        </p>
+        <h2 id="cookies" style=" font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">9. Cookies</h2>
+        <p style="margin:0 0 12px;">Ksoko uses a small number of strictly neccesary cookies:</p>
+        <ul style="margin: 0 0 12px; padding-left: 22px;">
+            <li><strong><code>sessionid</code></strong> - keeps you sighned in . Expires after 30 days. Cannot be read by JavaScript (<code>HttpOnly</code>.)</li>
+            <li><strong><code>csrftoke</code></strong> - protects forms against cross-site requests forgery. Expires after 1 year.</li>
+            <li><strong><code>ksoko_cookies_ok</code></strong> - remembers that you clicked "Accept" on our cookie notice. Expires After 1 year.</li>
+            
+        </ul>
+        <p style="margin: 0 0 12px;">
+           <strong> We do not set ant third party cookies .</strong> We do not include Google Analytics, Facebook Pixel or ady advertising tracker.
+        </p>
+
+        <p style="margin: 0 0 20px;">
+            You can block or delete cookies through your browser setting. Blocking <code>sessionid</code> will prevent you from staying signed in. 
+        </p>
+        <h2 id="children" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">10. Children's Privacy</h2>
+        <p style="margin: 0 0 20px;">
+            Ksoko is not directed at children . You must be atkeast <strong>18 years old</strong>
+            to create an account or make a purchase (see our <a href="{% url 'terms_of_service' %}" style="color: var(--orange);">User Agreement</a>. 
+            we do not knowingly collect personal information from anyone under 18 years. If you believe a minor has registered, contact us and we will delete the account.
+        </p>
+
+        <h2 id="changes" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">11. Change to This Policy</h2>
+        <ul style="margin: 0 0 20px ; padding-left: 22px;">
+            <li> We may ubdate this policy from time to time. The "last updated " date is at the top reflects the current version. </li>
+            <li><strong>Material changes</strong> will be announced atleast <strong> 7 days</strong> before they take effect, via email or in-app banner.</li>
+            <li> contunued use of Ksoko after a change means you accept the updated policy. if you do njot afree, you should stop using Ksoko and close your account.</li>
+        </ul>
+
+        <h2 id="contact" style="font-size: 20px; font-weight: 800; margin: 0 0 12px; padding-top: 16px;">12. Contact Us</h2>
+        <p style="margin: 0 0 12px;">For any privacy question, data request, or complaint:</p>
+        <ul style="margin: 0 0 20px; padding-left: 22px;">
+            <li>📧 <a href="mailto:support@ksoko.onrender.com" style="color: var(--orange);">support@ksoko.onrender.com</a></li>
+            <li>💬 <a href="{% url 'help_centre' %}" style="color: var(--orange);">Help Centre</a></li>
+           <!-- <li>🏢 Post: Ksoko, [physical address to be added], Nairobi, Kenya</li>
+            <li>📄 Business Registration: [KRA PIN / Reg No. to be added]</li>
+            <li>🛡️ Data Protection Officer: [DPO email to be added — required by DPA 2019 for organisations processing sensitive data]</li>
+        -->
+        </ul>
+
+        <div style="border-top: 1px solid var(--line); margin-top: 32px; padding-top: 16px; font-size: 13px; color: var(--muted);">
+            © {% now "Y" %} Ksoko. All rights reserved. This Privacy Policy was last reviewed on
+            <strong>December 2026</strong>. See also our <a href="{% url 'terms_of_service' %}" style="color: var(--orange);">User Agreement</a>.
+
+    </div>
+    </div>
+</div>
+{% endblock %}

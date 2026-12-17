@@ -13,7 +13,7 @@ urlpatterns = [
 
     #------ terms of service ------
     path("terms/", views.terms_of_service, name="terms_of_service"),
-
+    path("privacy/", views.privacy_policy, name="privacy_policy"),
     path("listings/", views.listing_list, name="listing_list"),
     path("listings/<int:pk>/", views.listing_detail, name="listing_detail"),
     path("sell/", views.create_listing, name="sell"),

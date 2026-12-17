@@ -506,3 +506,8 @@ def submit_ticket(request):
 def terms_of_service(request):
     """User Agreement (Terms of Service) page."""
     return render(request, "market/terms_of_service.html")
+
+def privacy_policy(request):
+    """privacy policy page"""
+    return render(request, "market/privacy_policy.html")
+

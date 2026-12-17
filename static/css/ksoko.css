@@ -896,3 +896,56 @@ footer .kente{margin-bottom:0}
         grid-template-columns: 1fr;
     }
 }
+/* Legal pages (Terms + Privacy) */
+.toc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 14px; }
+.toc-link {
+    display: block; color: var(--ink); text-decoration: none;
+    padding: 6px 10px; border-radius: 8px;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+.toc-link:hover { background: #FFF7ED; color: #D96B00; }
+.back-link { font-size: 13px; color: var(--muted); text-decoration: none; transition: color 0.15s ease; }
+.back-link:hover { color: var(--orange); }
+.summary-link { color: #D96B00; font-weight: 600; text-decoration: none; }
+.summary-link:hover { text-decoration: underline; }
+.legal-body h2[id] { scroll-margin-top: 120px; }
+.legal-body h2[id]:target { animation: highlight-flash 1.2s ease; }
+@keyframes highlight-flash {
+    0%   { background-color: #FFF7ED; border-radius: 8px; padding: 4px 8px; margin: -4px -8px; }
+    100% { background-color: transparent; }
+}
+@media (max-width: 600px) { .toc-grid { grid-template-columns: 1fr; } }
+
+/* ---- Cookie consent pop-up ---- */
+.cookie-consent {
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    right: 20px;
+    max-width: 460px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.18);
+    z-index: 200;
+    display: none;
+}
+.cookie-consent.show { display: block; animation: cc-slide 0.3s ease; }
+@keyframes cc-slide {
+    from { transform: translateY(20px); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+}
+.cookie-consent .cc-body { display: flex; gap: 12px; align-items: flex-start; }
+.cookie-consent .cc-icon {
+    width: 32px; height: 32px; border-radius: 8px; flex: none;
+    background: var(--tile); color: var(--green);
+    display: grid; place-items: center; font-size: 18px;
+}
+.cookie-consent .cc-text { font-size: 13px; color: var(--ink); line-height: 1.5; }
+.cookie-consent .cc-text a { color: var(--orange); font-weight: 600; }
+.cookie-consent .cc-actions { display: flex; gap: 8px; margin-top: 14px; }
+.cookie-consent .cc-actions button { flex: 1; padding: 8px 14px; font-size: 13px; }
+@media (max-width: 600px) {
+    .cookie-consent { bottom: 72px; left: 10px; right: 10px; padding: 14px 16px; }
+}
