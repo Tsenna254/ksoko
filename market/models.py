@@ -1212,3 +1212,32 @@ def _record_login_fail(sender, credentials, request, **kwargs):
         )
     except Exception:
         pass
+
+class BlockedIP (models.Model):
+        """A hashed IP address that is blocked from accessing the site."""
+        
+        
+        ip_hash = models.CharField(max_length=40, unique=True, db_index=True)
+        reason = models.CharField(max_length=200, blank=True)
+        blocked_by= models.ForeignKey(
+            settings.AUTH_USER_MODEL, null=True, blank=True,
+            on_delete=models.SET_NULL, related_name="+",
+        )
+        blocked_at = models.DateTimeField(default=timezone.now)
+        expires_at = models.DateTimeField(
+            null=True, blank=True,
+            help_text="leave empty for a permanent block.",
+        )
+        is_active = models.BooleanField(default=True, db_index=True)
+
+        class Meta:
+            ordering = ["-blocked_at"]
+
+        def __str__(self):
+            return f"Blocked {self.ip_hash[:12]}..." + ("" if self.is_active else " (inactive)")
+
+        @property
+        def is_current(self):
+            if not self.is_active:
+                    return False
+            return self.expires_at is None or self.expires_at > timezone.now()

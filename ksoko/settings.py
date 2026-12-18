@@ -72,12 +72,18 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.humanize",
     "market",
+   
 ]
+if DEBUG:
+    INSTALLED_APPS+=["debug_toolbar"]
 
 MIDDLEWARE = [
+
+    
     "market.middleware.HealthCheckMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
 
@@ -86,12 +92,15 @@ MIDDLEWARE = [
 
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "market.middleware.IPBlockMiddleware",   
     "django.contrib.messages.middleware.MessageMiddleware",
     "market.middleware.AccountGuardMiddleware",
     "market.middleware.TrafficMiddleware",
     "market.middleware.MaintenanceMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
+if DEBUG:
+   MIDDLEWARE.insert(0, "debug_toolbar.middleware.DebugToolbarMiddleware",)
 
 ROOT_URLCONF = "ksoko.urls"
 
@@ -316,4 +325,6 @@ WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "254712345678")
 # ---- Support Email ----
 SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@ksoko.onrender.com")
 
-#------ csp-------
+if DEBUG:
+    INTERNAL_IPS = ["127.0.0.1"]
+

@@ -16,6 +16,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+from django.views.decorators.cache import cache_page
+from django.views.decorators.vary import vary_on_cookie
 
 from . import filters
 from .cod import sync_cod_fee
@@ -40,6 +42,8 @@ def _listings():
     ).with_counts()
 
 
+@cache_page(60 * 5, key_prefix="home_v1")
+@vary_on_cookie
 def home(request):
     live = _listings().active()
     recs, rec_mode = recommend_for(request, 8)

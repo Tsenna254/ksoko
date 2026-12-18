@@ -39,6 +39,28 @@
 <h1 style="margin-bottom: 8px;">IP activity</h1>
 <p class="dr-mono" style="color: var(--body-quiet-color); margin-bottom: 20px;">{{ip_hash}}</p>
 
+<div style="margin-bottom: 20px;">
+    {% if is_blocked %}
+    <form method="post" action="{% url 'admin:market_ipactivitylog_unblock' ip_hash -%}" style="display: inline;">
+        {% csrf_token %}
+        <button type="submit" class="button" style="background: #155724; color: white; border: 0; padding: 8px 16px; cursor: pointer;">Unblock this IP</button>
+    </form>
+    {% else %}
+    <form method="post" action="{% url 'admin:market_ipactivitylog_block' ip_hash %}" style="display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+        {% csrf_token %}
+        <input type="text" name="reason" placeholder="Reason (optional)" maxlength="200" style="padding: 6px 10px; border: 1px solid var(--hairline-color); border-radius:4px ; font-size: 13px;">
+        <select name="hours" style="padding: 6px 10px; border: 1px solid var(--hairline-color); border-radius: 4px; font-size: 13px;">
+            <option value="">Permanent</option>
+            <option value="1">1 hour</option>
+            <option value="24">24 hours</option>
+            <option value="168">7 days</option>
+            <option value="720">30 days</option>
+        </select>
+        <button type="submit" class="button" style="background: #c8102e; color: white; border: 0; padding: 8px 16px; cursor: pointer;">Block this IP</button>
+    </form>
+    {% endif %}
+</div>
+
 <div class="dr-stats">
     <div class="dr-stat">
         <div class="num">{{ summary.total }}</div>

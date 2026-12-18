@@ -30,8 +30,15 @@ urlpatterns = [
     path("", include("market.urls")),
 ]
 
+if settings.DEBUG:
+     import debug_toolbar
+     urlpatterns = [
+            path("__debug__/", include(debug_toolbar.urls)),
+        ] + urlpatterns
+
 # In development Django serves uploaded files. In production, let Nginx serve MEDIA_ROOT (see README).
 if settings.DEBUG:
+   
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 elif settings.SERVE_MEDIA_WITH_DJANGO:
     urlpatterns += [re_path(r"^media/(?P<path>.*)$", serve_media)]   # uploads on a persistent disk

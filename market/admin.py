@@ -8,7 +8,7 @@ from .models import FilterOption, FilterParameter, ListingAttribute
 
 from .models import (Bid, Campaign, CampaignEntry, CartItem, Category, Listing, ListingImage, MediaAsset, Order,
                      PageView, Payment, Review, SearchEvent, SiteSettings, Watch)
-from .models import IPActivityLog, KnownIP
+from .models import IPActivityLog, KnownIP, BlockedIP
 
 
 class ListingAttributeInline(admin.TabularInline):
@@ -475,6 +475,8 @@ class IPActivityLogAdmin(admin.ModelAdmin):
             "top_ips": top_ips,
             "suspicious": suspicious,
             "recent_fails": recent_fails,
+            "active_blocks": BlockedIP.object.filter(is_active=True).order_by("-blocked_at")[:20],
+            "active_blocks_count": BlockedIP.objects.filter(is_active=True).count(),
             "opts": IPActivityLog._meta,
             "app_label": IPActivityLog._meta.app_label,
         }
@@ -489,6 +491,17 @@ class IPActivityLogAdmin(admin.ModelAdmin):
                 self.admin_site.admin_view(self._drilldown_view),
                 name="market_ipactivitylog_drilldown",
             ),
+            path(
+                "block/<str:ip_hash>/",
+                self.admin_site.admin_view(self._unblock_ip_view),
+                name="market_ipactivitylog_unblock",
+            ),
+            path(
+                "blocked/",
+                self.admin_site.admin_view(self._blocked_list_view),
+                name="market_ipactivitylog_blocked_list",
+            ),
+
         ]
         return custom + urls
 
@@ -532,3 +545,90 @@ class IPActivityLogAdmin(admin.ModelAdmin):
             "app_label": IPActivityLog._meta.app_label,
         }
         return render(request, "admin/market/ip_activity_drilldown.html", context)
+    
+    def _block_ip_view(self, request, ip_hash):
+        from django.http import HttpResponseRedirect
+        from django.contrib import messages
+        from django.urls import reverse
+        from django.core.cache import cache
+        from datetime import timedelta
+        from django.utils import timezone
+
+        if request.method != "POST":
+            return HttpResponseRedirect(reverse("admin:market_ipactivitylog_changelist"))
+
+        reason = request.POST.get("reason", "").strip()[:200]
+        hours = request.POST.get ("hours", "")
+        expires_at = None
+        if hours and hours.isdigit():
+            expires_at = timezone.now() + timedelta(hours=int(hours))
+
+        BlockedIP.objects.update_or_create(
+            ip_hash=ip_hash,
+            defaults={
+                "reason": reason,
+                "blocked_by": request.user,
+                "expires_at": expires_at,
+                "is_active": True,
+            },
+        )
+
+        cache.delete("blocked_ips")
+        messages.success(request, f"IP {ip_hash[:12]}… blocked.")
+        return HttpResponseRedirect(
+            request.META.get("HTTP_REFERER") or reverse("admin:market_ipactivitylog_changelist")
+        )
+
+    def _unblock_ip_view(self, request, ip_hash):
+        from django.http import HttpResponseRedirect
+        from django.contrib import messages
+        from django.urls import reverse
+        from django.core.cache import cache
+
+        if request.method !="POST":
+            return HttpResponseRedirect(reverse("admin:market_ipactivitylog_changelist"))
+
+        updated = BlockedIP.objects.filter(ip_hash=ip_hash).update(is_active=False)
+        cache.delete("blocked_ips")
+        if updated:
+            messages.success (request, f"IP {ip_hash[:12]}... unblocked.")
+        else:
+            messages.warning(request, "That IP was not blocked.")
+        return HttpResponseRedirect(
+            request.META.get("HTTP_REFERER") or reverse("admin:market_ipactivitylog_changelist")
+        )
+
+    def _blocked_list_view(self, request):
+        from django.shortcuts import render
+        from django.utils import timezone
+
+
+        now =  timezone.now()
+        blocked = list(BlockedIP.objects.order_by("-blocked_at")[:200])
+        active = [b for b in blocked if b.is_active and (b.expires_at is None or b.expires_at > now)]
+        expired = [b for b in blocked if b.is_active and b.expires_at and b.expires_at <= now]
+
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Blocked IPs",
+            "active_blocks": active,
+            "expired_blocks": expired,
+            "opts": BlockedIP._meta,
+            "app_label": BlockedIP._meta.app_label,
+        }
+        return render(request, "admin/market/ip_blocked_list.html", context)
+
+
+
+@admin.register(BlockedIP)
+class BlockedIPAdmin(admin.ModelAdmin):
+    list_display = ("ip_short", "reason", "blocked_by", "blocked_at", "expires_at", "is_active")
+    list_filter = ("is_active",)
+    search_fields = ("ip_hash", "reason")
+    readonly_fields = ("ip_hash", "blocked_by", "blocked_at")
+    list_editable = ("is_active",)
+
+    @admin.display(description="IP (hashed)")
+    def ip_short(self, obj):
+        return (obj.ip_hash[:12] + "...") if obj.ip_hash else "-"

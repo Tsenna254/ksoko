@@ -95,7 +95,13 @@
                 <td class="ip-mono">{{ row.ip_hash }}</td>
                 <td class="num"><span class="ip-badge fail">{{ row.fails }}</span></td>
                 <td class="num">{{ row.attempts }}</td>
-                <td><a class="ip-link" href="{% url 'admin:market_ipactivitylog_drilldown' row.ip_hash %}">Drill down →</a></td>
+                <td style="white-space: nowrap;">
+                    <a class="ip-link" href="{% url 'admin:market_ipactivitylog_drilldown' row.ip_hash %}">Drill down →</a>
+                    <form method="post" action="{% url 'admin:market_ipactivitylog_block' row.ip_hash %}" style="display: inline;margin-left: 8px;">
+                        {% csrf_token %}
+                        <button type="submit" style="background: none; border: 0; padding: 0; color: #c8102e; font-size: 13px; cursor: pointer;">Block</button>
+                    </form>
+                </td>
             </tr>
             {% endfor %}
         </tbody>
@@ -130,7 +136,13 @@
                 <td class="num"><span class="ip-badge success">{{ row.logins }}</span></td>
                 <td class="num">{% if row.fails %}<span class="ip-badge fail">{{ row.fails }}</span>{% else %}0{% endif %}</td>
                 <td class="num">{{ row.users }}</td>
-                <td><a class="ip-link" href="{% url 'admin:market_ipactivitylog_drilldown' row.ip_hash %}">Drill down  →</a></td>
+                <td style="white-space: nowrap;">
+                    <a class="ip-link" href="{% url 'admin:market_ipactivitylog_drilldown' row.ip_hash %}">Drill down  →</a>
+                    <form method="post" action="{% url 'admin:market_ipactivitylog_block' row.ip_hash %}" style="display: inline; margin-left:8px ;">
+                        {% csrf_token %}
+                        <button type="submit" style="background: none; border: 0; padding: 0 ; color: #c8102e; font-size: 13px; cursor: pointer;">Block</button>
+                    </form>
+                </td>
             </tr>
             {% endfor%}
         </tbody>
@@ -154,16 +166,25 @@
                 <th>IP (hashed)</th>
                 <th>Username tried</th>
                 <th>Path</th>
+                <th></th>
             </tr>
         </thead>
         <tbody>
             {% for e in recent_fails %}
-            <tr>
-                <td>{{ e.created_at|date:"M d H:i:s"}}</td>
-                <td class="ip-mono"><a class="ip-link" href="{% url 'admin:market_ipactivitylog_drilldown' e.ip_hash %}">{{ e.ip_hash|truncatechars:20 }}</a></td>
-                <td>{{ e.username_attempted|default:"-"}}</td>
-                <td class="ip-mono">{{ e.path }}</td>
-            </tr>
+                  <tr>
+        <td>{{ e.created_at|date:"M d H:i:s" }}</td>
+        <td class="ip-mono">
+          <a class="ip-link" href="{% url 'admin:market_ipactivitylog_drilldown' e.ip_hash %}">{{ e.ip_hash|truncatechars:20 }}</a>
+        </td>
+        <td>{{ e.username_attempted|default:"—" }}</td>
+        <td class="ip-mono">{{ e.path }}</td>
+        <td style="white-space: nowrap;">
+          <form method="post" action="{% url 'admin:market_ipactivitylog_block' e.ip_hash %}" style="display:inline;">
+            {% csrf_token %}
+            <button type="submit" style="background:none; border:0; padding:0; color:#C8102E; font-size:13px; cursor:pointer;">Block</button>
+          </form>
+        </td>
+      </tr>
             {% endfor %}
         </tbody>
     </table>
@@ -171,10 +192,46 @@
     <div style="padding: 20px; text-align: center; color: var(--body-quiet-color);">No failed logins in the last 24 hours.</div>
     {% endif %}
 </div>
+
+<div class="ip-panel">
+    <h2>Blocked IPs({{ active_blocks_count }})</h2>
+    {% if active_blocks %}
+    <table>
+        <thead><tr>
+            <th>IP (hashed)</th>
+            <th>Reason</th>
+            <th>Blocked by</th>
+            <th>Expires</th>
+            <th></th>
+        </tr></thead>
+        <tbody>
+            {% for b in active_blocks %}
+            <tr>
+                <td class="ip-mono">{{ b.ip_hash|truncatechars:20 }}</td>
+                <td>{{ b.reason|default:"-" }}</td>
+                <td>{% if b.blocked_by %}{{ b.blocked_by.username }}{% else %}-{% endif %}</td>
+                <td>{{ b.blocked_at|date:"M d, H:i"}}{% else %}<em>permanent</em>{% endif %}</td>
+                <td>
+                    <form method="post" action="{% 'admin:market_ipactivitylog_unblock' b.ip_hash %}" style="display: inline;">
+                        {% csrf_token %}
+                        <button type="submit" style="background: none; border: 0; padding: 0; color: var(--link-fg); font-size: 13px; cursor: pointer; text-decoration: underline;">Unblock</button>
+                    </form> 
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div style="padding: 20px; text-align: center; color: var(--body-quiet-color);">No IPs are currently blocked.</div>
+    {% endif %}
+</div>
+
 <div style="margin-top: 16px; display: flex; gap: 8px;">
     <a href="?o=_1" class="button">View full log (newest first)</a>
     <a href="?event=login_fail" class="button">Failed logins only</a>
     <a href="?event=login_success" class="button">Successful Logins only</a>
-
+    <a href="{% url 'admin:market_ipactivitylog_blocked_list' %}" class="button">
+        Manage all blocks
+    </a>
 </div>
 {% endblock %}

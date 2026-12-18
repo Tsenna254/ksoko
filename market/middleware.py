@@ -14,9 +14,81 @@ from .recommend import BOTS, visitor_id
 from .security import privacy_hash
 from .throttle import limited
 from .verification import is_email_verified
+from collections import deque
+import threading
+
+_pv_buffer = deque(maxlen=500)
+_pv_lock = threading.Lock()
+
+def _flush_pageviews():
+    import time
+    while True:
+        time.sleep(10)
+        with _pv_lock:
+           batch = list(_pv_buffer)
+           _pv_buffer.clear()
+           if not batch:
+               continue
+        try:
+            PageView.objects.bulk_create(batch, ignore_conflicts=True)
+        except Exception:
+            logger.exception("PageView batch flush failed")
+
+def _start_flusher():
+    if not getattr(_start_flusher, "_started", False):
+        _start_flusher._started = True
+        threading.Thread(target=_flush_pageviews, daemon=True).start()
 
 SKIP = ("/static/", "/media/", "/favicon.ico")
 logger = logging.getLogger(__name__)
+
+
+
+class IPBlockMiddleware:
+    """Rejects request from blocked IP hashes (cached)."""
+
+    SKIP = ("/static/", "/media/", "/healtz")
+
+    def __init__(self, get_response):
+
+        self.get_response = get_response
+
+    def __call__(self, request):
+
+        if getattr(request.user, "is_staff", False):
+            return self.get_response(request)
+
+        if any(request.path.startswith(p) for p in self.SKIP):
+            return self.get_response(request)
+
+        from django.core.cache import cache
+        blocked = cache.get("blocked_ips")
+        if blocked is None:
+            from .models import BlockedIP
+            from django.db.models import Q
+            from django.utils import timezone
+
+            now = timezone.now()
+            blocked = frozenset(
+                BlockedIP.objects
+                .filter(is_active=True)
+                .values_list("ip_hash", flat=True)
+            )
+            cache.set("blocked_ips", blocked, 60)
+
+        from.security import ip_hash as _hash
+        current = _hash(request)
+        if current and current in blocked:
+            from django.http import HttpResponse
+            return HttpResponse(
+                "<h1>Access denied</h1>"
+                "<p>Your network has been blocked. "
+                "If you believe this is an error, email support@ksoko.co.ke</p>",
+                status=403,
+                content_type="text/html",
+            )
+
+        return self.get_response(request)
 
 
 class UploadSizeLimitMiddleware:
@@ -71,6 +143,8 @@ class TrafficMiddleware:
 
     def __init__(self, get_response):
         self.get_response = get_response
+        self.enabled = os.environ.get("LOAD_TESTING") != "1"
+        _start_flusher()
 
     def __call__(self, request):
         response = self.get_response(request)
@@ -81,6 +155,8 @@ class TrafficMiddleware:
         return response
 
     def record(self, request, response):
+        if not self.enabled:
+            return
         if request.method != "GET" or response.status_code != 200:
             return
         admin_path = "/" + settings.ADMIN_URL
@@ -96,14 +172,16 @@ class TrafficMiddleware:
             request.session.save()
         match = request.resolver_match
         listing_id = match.kwargs.get("pk") if match and match.url_name == "listing_detail" else None
-        PageView.objects.create(
-            path=request.path[:300],
-            user=request.user if request.user.is_authenticated else None,
-            session_key=privacy_hash("sess", request.session.session_key or ""),   # a hash, never the real session key
-            visitor_id=visitor_id(request),
-            listing_id=listing_id,
-        )
 
+        pv = PageView(
+           path=request.path[:300],
+           user=request.user if request.user.is_authenticated else None,
+           session_key=privacy_hash("sess", request.session.session_key or ""),
+           visitor_id=visitor_id(request),
+           listing_id=listing_id,
+       )
+        with _pv_lock:
+            _pv_buffer.append(pv)
 
 class MaintenanceMiddleware:
     """Runs housekeeping at most once a minute (and once an hour) without needing cron."""

@@ -1,0 +1,79 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+    &rsaquo;
+    <a href="{% url 'admin:market_ipactivitylog_changelist' %}">IP activity</a>
+    &rsaquo;
+    <span>Blocked IPs</span>
+
+</div>
+{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom: 8px;">Blocked IPs</h1>
+<p style="color: var(--body-quiet-color); margin-bottom: 20px;">
+    Blocks apply by hash. Raw IPs are never stored. Staff sessions are never blocked.
+</p>
+
+<h2 style="font-size: 16px; margin-bottom: 8px;">Active ({{ active_blocks|length }})</h2>
+
+{% if active_blocks %}
+<table style="width: 100%; background: var(--body-bg); border: 1px solid var(--hairline-color); border-radius: 8px; margin-bottom: 24px;">
+    <thead><tr style="background: var(--body-bg);">
+        <th style="text-align: left; padding: 8px 14px;">IP (hashed)</th>
+        <th style="text-align: left; padding: 8px 14px;">Reason </th>
+        <th style="text-align: left; padding: 8px 14px;">By </th>
+        <th style="text-align: left; padding: 8px 14px;">Blocked </th>
+        <th style="text-align: left; padding: 8px 14px;">Expires </th>
+        <th></th>
+    </tr></thead>
+    <tbody>
+        {% for b in active_blocks %}
+        <tr>
+            <td style="padding: 8px 14px; font-family: 'Courier New', Courier, monospace; font-size: 12px;">{{ b.ip_hash }}</td>
+            <td style="padding: 8px 14px;">{{ b.reason|default:"-" }}</td>
+            <td style="padding: 8px 14px;">{% if b.blocked_by %}{{ b.blocked_by.username }}{% else %}-{% endif %}</td>
+            <td style="padding: 8px 14px;">{{b,blocked_at|date: "M d, Y H:i" }}</td>
+            <td style="padding: 8px 14px;">{% if b.expires_at %}{{ b.expires_at|date:"M d, Y H:i" }}{% else %}<em>permanent</em>{% endif %}</td>
+            <td style="padding: 8px 14px;">
+                <form method="post" action="{% url 'admin:market_ipactivitylog_unblock' b.ip_hash %}" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" style="background: none; border: 0; padding: 0; color: var(--link-fg); cursor: pointer; text-decoration: underline; font-size: 13px;">Unblock</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if expire %}
+
+<h2 style="font-size: 16px; margin-bottom: 8px;">Recently expired ({{ expired_blocks|length }})</h2>
+<table style="width: 100%; background: var(--body-bg); border: 1px solid var(--hairline-color); border-radius: 8px;">
+    <thead><tr style="background: var(__darkened-bg);">
+        <th style="text-align: left; padding: 8px 14px;">IP (hashed)</th>
+        <th style="text-align: left; padding: 8px 14px;">Reason </th>
+        <th style="text-align: left; padding: 8px 14px;">Expired</th>
+
+    </tr></thead>
+    <tbody>
+        {% for b in expired_blocks %}
+        <tr>
+            <td style="padding: 8px 14px; font-family: 'Courier New', Courier, monospace; font-size: 12px;" >{{ b.ip_hash }}</td>
+            <td style="padding: 8pc 14px;">{{ b.reason|default: "-" }}</td>
+            <td style="padding: 8px 14px;">{{ b.expires_at|date:"M d, Y H:i" }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<div style="margin-top: 20px;">
+    <a href="{% url 'admin:market_ipactivitylog_changelist' %}" class="button">
+      ← Back to dashboard
+    </a>
+</div>
+{% endblock %}
