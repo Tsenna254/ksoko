@@ -475,7 +475,7 @@ class IPActivityLogAdmin(admin.ModelAdmin):
             "top_ips": top_ips,
             "suspicious": suspicious,
             "recent_fails": recent_fails,
-            "active_blocks": BlockedIP.object.filter(is_active=True).order_by("-blocked_at")[:20],
+            "active_blocks": BlockedIP.objects.filter(is_active=True).order_by("-blocked_at")[:20],
             "active_blocks_count": BlockedIP.objects.filter(is_active=True).count(),
             "opts": IPActivityLog._meta,
             "app_label": IPActivityLog._meta.app_label,
