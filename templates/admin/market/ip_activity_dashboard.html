@@ -210,9 +210,10 @@
                 <td class="ip-mono">{{ b.ip_hash|truncatechars:20 }}</td>
                 <td>{{ b.reason|default:"-" }}</td>
                 <td>{% if b.blocked_by %}{{ b.blocked_by.username }}{% else %}-{% endif %}</td>
-                <td>{{ b.blocked_at|date:"M d, H:i"}}{% else %}<em>permanent</em>{% endif %}</td>
+                                <td>{{ b.blocked_at|date:"M d, H:i" }}</td>
+                <td>{% if b.expires_at %}{{ b.expires_at|date:"M d, H:i" }}{% else %}<em>permanent</em>{% endif %}</td>
                 <td>
-                    <form method="post" action="{% 'admin:market_ipactivitylog_unblock' b.ip_hash %}" style="display: inline;">
+                    <form method="post" action="{% url 'admin:market_ipactivitylog_unblock' b.ip_hash %}" style="display: inline;">
                         {% csrf_token %}
                         <button type="submit" style="background: none; border: 0; padding: 0; color: var(--link-fg); font-size: 13px; cursor: pointer; text-decoration: underline;">Unblock</button>
                     </form> 

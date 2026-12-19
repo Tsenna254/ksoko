@@ -36,7 +36,7 @@
             <td style="padding: 8px 14px; font-family: 'Courier New', Courier, monospace; font-size: 12px;">{{ b.ip_hash }}</td>
             <td style="padding: 8px 14px;">{{ b.reason|default:"-" }}</td>
             <td style="padding: 8px 14px;">{% if b.blocked_by %}{{ b.blocked_by.username }}{% else %}-{% endif %}</td>
-            <td style="padding: 8px 14px;">{{b,blocked_at|date: "M d, Y H:i" }}</td>
+<td style="padding: 8px 14px;">{% if b.expires_at %}{{ b.expires_at|date:"M d, Y H:i" }}{% else %}<em>permanent</em>{% endif %}</td>
             <td style="padding: 8px 14px;">{% if b.expires_at %}{{ b.expires_at|date:"M d, Y H:i" }}{% else %}<em>permanent</em>{% endif %}</td>
             <td style="padding: 8px 14px;">
                 <form method="post" action="{% url 'admin:market_ipactivitylog_unblock' b.ip_hash %}" style="display: inline;">
@@ -49,11 +49,12 @@
     </tbody>
 </table>
 
-{% if expire %}
+{% endif %}
+{% if expired_blocks %}
 
 <h2 style="font-size: 16px; margin-bottom: 8px;">Recently expired ({{ expired_blocks|length }})</h2>
 <table style="width: 100%; background: var(--body-bg); border: 1px solid var(--hairline-color); border-radius: 8px;">
-    <thead><tr style="background: var(__darkened-bg);">
+    <thead><tr style="background: var(--darkened-bg);">
         <th style="text-align: left; padding: 8px 14px;">IP (hashed)</th>
         <th style="text-align: left; padding: 8px 14px;">Reason </th>
         <th style="text-align: left; padding: 8px 14px;">Expired</th>
@@ -63,7 +64,7 @@
         {% for b in expired_blocks %}
         <tr>
             <td style="padding: 8px 14px; font-family: 'Courier New', Courier, monospace; font-size: 12px;" >{{ b.ip_hash }}</td>
-            <td style="padding: 8pc 14px;">{{ b.reason|default: "-" }}</td>
+            <td style="padding: 8px 14px;">{{ b.reason|default:"-" }}</td>
             <td style="padding: 8px 14px;">{{ b.expires_at|date:"M d, Y H:i" }}</td>
         </tr>
         {% endfor %}

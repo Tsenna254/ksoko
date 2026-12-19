@@ -493,6 +493,12 @@ class IPActivityLogAdmin(admin.ModelAdmin):
             ),
             path(
                 "block/<str:ip_hash>/",
+                self.admin_site.admin_view(self._block_ip_view),
+                name="market_ipactivitylog_block",
+
+            ),
+            path(
+                "block/<str:ip_hash>/",
                 self.admin_site.admin_view(self._unblock_ip_view),
                 name="market_ipactivitylog_unblock",
             ),
