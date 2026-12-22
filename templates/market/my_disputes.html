@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Disputes - Ksoko{% endblock %}
+
+{% block content %}
+<div class="wrap" style="max-width: 960px; margin: 32px auto 80px; padding: 0 20px;">
+
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+    <h1 style="font-size: 32px; font-weight: 800; margin: 0;">Disputes</h1>
+    {% if open_count %}
+    <span class="pill pending" style="font-size: 13px;">{{ open_count }} open</span>
+    {% endif %}
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  {% if disputes %}
+  <div class="grid" style="grid-template-columns: 1fr; gap: 12px;">
+    {% for dispute in disputes %}
+    <a href="{% url 'dispute_detail' dispute.pk %}" class="scard" style="display: block; text-decoration: none; color: inherit; padding: 18px; border-radius: 16px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
+        <div style="flex: 1; min-width: 0;">
+          <div style="font-size: 12px; color: var(--muted); margin-bottom: 4px;">
+            Dispute #{{ dispute.pk }} · Order #{{ dispute.order_id }}
+            {% if dispute.user_role == "buyer" %}
+              <span style="background: var(--tile); padding: 2px 8px; border-radius: 99px; font-weight: 600;">Opened by you</span>
+            {% else %}
+              <span style="background: var(--tile); padding: 2px 8px; border-radius: 99px; font-weight: 600;">Against your sale</span>
+            {% endif %}
+          </div>
+          <h3 style="font-size: 16px; margin: 4px 0;">{{ dispute.order.title }}</h3>
+          <div style="font-size: 13px; color: var(--muted);">
+            {{ dispute.get_reason_display }}
+            {% if dispute.detail %} · {{ dispute.detail|truncatechars:80 }}{% endif %}
+          </div>
+        </div>
+        <div style="text-align: right; flex: none;">
+          {% if dispute.status == "open" %}
+            <span class="pill failed">Open</span>
+          {% elif dispute.status == "under_review" %}
+            <span class="pill pending">Under review</span>
+          {% elif dispute.status == "resolved_refund" %}
+            <span class="pill confirmed">Refunded</span>
+          {% elif dispute.status == "resolved_dismissed" %}
+            <span class="pill">Dismissed</span>
+          {% elif dispute.status == "withdrawn" %}
+            <span class="pill">Withdrawn</span>
+          {% endif %}
+          <div style="font-size: 11px; color: var(--muted); margin-top: 6px;">
+            {{ dispute.created_at|date:"M d, Y" }}
+          </div>
+        </div>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="scard" style="text-align: center; padding: 48px; border-radius: 16px;">
+    <div style="font-size: 48px; margin-bottom: 12px;">✓</div>
+    <h2 style="font-size: 20px; margin-bottom: 8px;">No disputes</h2>
+    <p style="color: var(--muted);">
+      You haven't opened any disputes or had any opened against you.
+    </p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

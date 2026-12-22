@@ -746,11 +746,15 @@ class DisputeAdmin(admin.ModelAdmin):
     list_display = ("id", "order", "buyer", "reason", "status", "created_at", "resolved_at")
     list_filter = ("status", "reason", "created_at")
     search_fields = ("order__title", "buyer__username", "detail")
-    readonly_fields = ("order", "buyer", "created_at", "updated_at")
+    readonly_fields = (
+        "order", "buyer", "created_at", "updated_at",
+        "seller_response", "seller_responded_at",
+        )
     actions =["mark_under_review", "resolve_refund", "resolve_dismiss", "withdraw_dispute"]
 
     fieldsets=(
         ("Dispute", {"fields": ("order", "buyer", "reason", "detail", "evidence", "status")}),
+        ("seller's response", {"fields": ("seller_response", "seller_responded_at")}),
         ("Resolution", {"fields": ("resolution_note", "resolution_amount", "resolved_by","resolved_at")}),
         ("Timestamps", {"fields": ("created_at", "updated_at")}),
     )

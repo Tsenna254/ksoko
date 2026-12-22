@@ -689,6 +689,13 @@ class Dispute(models.Model):
     evidence = models.ImageField(upload_to=dispute_evidence_path, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN, db_index=True)
     resolution_note = models.TextField(blank=True, max_length=2000)
+    
+    seller_response = models.TextField(
+        blank=True, max_length=2000,
+        help_text="Seller's explanation submitted via /disputes/.",
+    )
+    seller_responded_at = models.DateTimeField(null=True, blank=True)
+    
     resolution_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     resolved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,

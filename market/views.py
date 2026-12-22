@@ -11,7 +11,7 @@ from django.db import DatabaseError
 from django.db import transaction
 from django.contrib.auth import get_user_model
 from django.db.models import Avg, Count, F, Q, Max
-from django.http import JsonResponse
+from django.http import JsonResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -551,3 +551,80 @@ def open_dispute(request, pk):
         form = DisputeForm()
 
     return render(request, "market/open_dispute.html", {"form": form, "order": order})
+
+
+@login_required
+def my_disputes(request):
+    """unified dispute list - buyer's own disputes + disputes against seller's orders."""
+    from django.db.models import Q
+
+    disputes = list(
+        Dispute.objects
+        .filter(Q(buyer=request.user) | Q(order__seller=request.user))
+        .select_related("order", "buyer", "order__seller", "resolved_by")
+        .order_by("-created_at")
+    )
+
+    for d in disputes:
+        d.user_role = "buyer" if d.buyer_id == request.user.id else "seller"
+
+    open_count = sum(
+            1 for d in disputes
+            if d.status in (Dispute.Status.OPEN, Dispute.Status.UNDER_REVIEW)
+        )
+
+    return render(request, "market/my_disputes.html",{
+            "disputes":disputes,
+            "open_count":open_count,
+        })
+
+@login_required
+def dispute_detail(request, pk):
+    """single dispute - buyer, seller, and staff can view."""
+    dispute = get_object_or_404(
+        Dispute.objects.select_related(
+            "order", "buyer", "order__seller", "order__payment", "resolved_by",
+        ),
+        pk=pk,
+    )
+
+    user = request.user
+    is_buyer = dispute.buyer_id == user.id
+    is_seller = dispute.order.seller_id == user.id
+    if not (is_buyer or is_seller or user.is_staff):
+        raise Http404
+
+    return render(request, "market/dispute_detail.html", {
+        "dispute": dispute,
+        "order": dispute.order,
+        "is_buyer": is_buyer,
+        "is_seller": is_seller,
+    })
+
+@login_required
+@require_POST
+def dispute_respond(request, pk):
+    """seller submits their side of the dispute """
+    dispute= get_object_or_404(
+        Dispute.objects.select_related("order"),
+        pk=pk, order__seller=request.user,
+    )
+    if dispute.status in(
+        Dispute.Status.RESOLVED_REFUND,
+        Dispute.Status.RESOLVED_DISMISSED,
+        Dispute.Status.WITHDRAWN,
+    ):
+
+        messages.error(request, "This dispute is already resolved.")
+        return redirect("dispute_detail", pk=pk)
+
+    text = request.POST.get("response", "").strip()[:2000]
+    if not text:
+        messages.error(request, "Please write your request first.")
+        return redirect("dispute_detail", pk=pk)
+
+    dispute.seller_response = text
+    dispute.seller_responded_at = timezone.now()
+    dispute.save(update_fields=["seller_response", "seller_responded_at"])
+    messages.success(request, "Your response has been recorded.")
+    return redirect("dispute_detail", pk=pk)

@@ -83,6 +83,7 @@
                 {% if user.is_authenticated %}
                     <span>Hi, {{ user.username }}</span>
                     <a href="{% url 'my_orders' %}">My orders</a>
+                    <a href="{% url 'my_disputes' %}">Disputes</a>
                     <a href="{% url 'seller_sales' %}">My sales</a>
                     <a href="{% url 'my_listings' %}">My listings</a>
                     {% if user.is_staff %}

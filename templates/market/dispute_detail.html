@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Dispute #{{ dispute.pk }} - Ksoko{% endblock %}
+
+{% block content %}
+<div class="wrap" style="max-width: 820px; margin: 32px auto 80px; padding: 0 20px;">
+
+  <a href="{% url 'my_disputes' %}" style="font-size: 13px; color: var(--muted); text-decoration: none;">← All disputes</a>
+
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin: 12px 0 20px; gap: 12px;">
+    <div>
+      <h1 style="font-size: 28px; font-weight: 800; margin: 0;">Dispute #{{ dispute.pk }}</h1>
+      <p style="color: var(--muted); font-size: 14px; margin: 4px 0 0;">
+        Order #{{ dispute.order_id }} · {{ dispute.order.title }}
+      </p>
+    </div>
+    <div>
+      {% if dispute.status == "open" %}
+        <span class="pill failed">Open</span>
+      {% elif dispute.status == "under_review" %}
+        <span class="pill pending">Under review</span>
+      {% elif dispute.status == "resolved_refund" %}
+        <span class="pill confirmed">Refunded</span>
+      {% elif dispute.status == "resolved_dismissed" %}
+        <span class="pill">Dismissed</span>
+      {% elif dispute.status == "withdrawn" %}
+        <span class="pill">Withdrawn</span>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="msg {{ message.tags }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <!-- Timeline -->
+  <div class="scard" style="border-radius: 16px; padding: 24px; margin-bottom: 20px;">
+    <h2 style="font-size: 16px; font-weight: 700; margin: 0 0 16px;">Timeline</h2>
+    <div>
+      <div style="display: flex; gap: 12px; padding-bottom: 16px;">
+        <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--green); margin-top: 6px; flex: none;"></div>
+        <div>
+          <div style="font-weight: 600;">Dispute opened</div>
+          <div style="font-size: 13px; color: var(--muted);">
+            {{ dispute.created_at|date:"M d, Y · H:i" }} — by {{ dispute.buyer.username }}
+          </div>
+        </div>
+      </div>
+
+      {% if dispute.seller_responded_at %}
+      <div style="display: flex; gap: 12px; padding-bottom: 16px;">
+        <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--green); margin-top: 6px; flex: none;"></div>
+        <div>
+          <div style="font-weight: 600;">Seller responded</div>
+          <div style="font-size: 13px; color: var(--muted);">
+            {{ dispute.seller_responded_at|date:"M d, Y · H:i" }} — by {{ dispute.order.seller.username }}
+          </div>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if dispute.status == "under_review" %}
+      <div style="display: flex; gap: 12px; padding-bottom: 16px;">
+        <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--orange); margin-top: 6px; flex: none;"></div>
+        <div>
+          <div style="font-weight: 600;">Under review by Ksoko staff</div>
+        </div>
+      </div>
+      {% endif %}
+
+      {% if dispute.resolved_at %}
+      <div style="display: flex; gap: 12px; padding-bottom: 16px;">
+        <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--green); margin-top: 6px; flex: none;"></div>
+        <div>
+          <div style="font-weight: 600;">Resolved — {{ dispute.get_status_display }}</div>
+          <div style="font-size: 13px; color: var(--muted);">
+            {{ dispute.resolved_at|date:"M d, Y · H:i" }}
+            {% if dispute.resolved_by %} — by {{ dispute.resolved_by.username }}{% endif %}
+            {% if dispute.resolution_amount %}<br>Amount: KES {{ dispute.resolution_amount|intcomma }}{% endif %}
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <div style="display: flex; gap: 12px;">
+        <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--line); margin-top: 6px; flex: none;"></div>
+        <div style="color: var(--muted); font-size: 13px;">Awaiting resolution</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Buyer's complaint -->
+  <div class="scard" style="border-radius: 16px; padding: 24px; margin-bottom: 20px;">
+    <h2 style="font-size: 16px; font-weight: 700; margin: 0 0 12px;">
+      {% if is_buyer %}Your complaint{% else %}Buyer's complaint{% endif %}
+    </h2>
+    <div style="font-size: 13px; color: var(--muted); margin-bottom: 8px;">
+      <strong>Reason:</strong> {{ dispute.get_reason_display }}
+    </div>
+    <p style="margin: 0; white-space: pre-wrap;">{{ dispute.detail }}</p>
+    {% if dispute.evidence %}
+    <div style="margin-top: 12px;">
+      <img src="{{ dispute.evidence.url }}" alt="Evidence" style="max-width: 100%; border-radius: 12px;">
+    </div>
+    {% endif %}
+  </div>
+
+  {% if is_seller %}
+  <!-- Seller response -->
+  <div class="scard" style="border-radius: 16px; padding: 24px; margin-bottom: 20px;">
+    <h2 style="font-size: 16px; font-weight: 700; margin: 0 0 12px;">Your response</h2>
+    {% if dispute.seller_response %}
+      <div style="background: var(--tile); padding: 14px; border-radius: 12px; white-space: pre-wrap;">{{ dispute.seller_response }}</div>
+      <div style="font-size: 12px; color: var(--muted); margin-top: 8px;">
+        Submitted {{ dispute.seller_responded_at|date:"M d, Y · H:i" }}
+      </div>
+    {% elif not dispute.resolved_at %}
+      <p style="color: var(--muted); font-size: 13px;">
+        Explain your side of the story. Our team will read this before resolving the dispute.
+      </p>
+      <form method="post" action="{% url 'dispute_respond' dispute.pk %}" style="margin-top: 12px;">
+        {% csrf_token %}
+        <textarea name="response" rows="4" maxlength="2000" required style="width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-family: inherit;"></textarea>
+        <button type="submit" class="solid" style="margin-top: 10px; padding: 10px 22px;">Submit response</button>
+      </form>
+    {% else %}
+      <p style="color: var(--muted);">This dispute has been resolved.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if dispute.resolution_note %}
+  <div class="scard" style="border-radius: 16px; padding: 24px; margin-bottom: 20px;">
+    <h2 style="font-size: 16px; font-weight: 700; margin: 0 0 12px;">Resolution</h2>
+    <p style="margin: 0; white-space: pre-wrap;">{{ dispute.resolution_note }}</p>
+  </div>
+  {% endif %}
+
+  {% if is_buyer or is_seller %}
+  <div style="margin-top: 20px;">
+    <a href="{% url 'order_chat' dispute.order_id %}" class="ghost" style="padding: 10px 22px; text-decoration: none;">
+      Chat with {{ is_buyer|yesno:"seller,buyer" }}
+    </a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
