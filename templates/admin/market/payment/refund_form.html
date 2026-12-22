@@ -1,0 +1,58 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+    &rsaquo;
+    <span>Refund</span>
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>Refund {{ payment|length }} payment {{ payments|length|pluralize }}</h1>
+
+<table style="width: 100%; background: var(--body-bg); border: 1px solid var(--hairline-color); border-radius: 8px; margin-bottom: 20px;">
+    <thead><tr style="background: var(--darkened-bg);">
+        <th style="padding: 8px 14px; text-align: left;">Reference</th>
+        <th style="padding: 8px 14px; text-align: left;">User</th>
+        <th style="padding: 8px 14px; text-align: left;">Amount</th>
+        <th style="padding: 8px 14px; text-align: left;">Phone</th>
+        <th style="padding: 8px 14px; text-align: left;">Method</th>
+
+    </tr></thead>
+    <tbody>
+        {% for p in payments %}
+        <tr>
+            <td style="padding: 8px 14px; font-family: 'Courier New', Courier, monospace;">{{ p.reference }}</td>
+            <td style="padding: 8px 14px;">{{ p.user.username }}</td>
+            <td style="padding: 8px 14px; text-align: right;">KES {{ p.amount }}</td>
+            <td style="padding: 8px 14px;"> {{ p.phone|default:"-" }}</td>
+            <td style="padding: 8px 14px;">{{ p.get_method_display }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<form method="post">
+    {% csrf_token %}
+    <fieldset class="module aligned">
+        {% for field in form %}
+        <div class="form-row">
+            {{ field.errors }}
+            <div>
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.help_text %}<div class="help">{{ field.help_text }}</div>{% endif %}
+
+            </div>
+
+        </div>
+        {% endfor %}
+    </fieldset>
+    <div class="submit-row">
+        <input type="submit" value="Issue refund" class="default">
+        <a href="{% url 'admin:market_payment_changelist' %}" class="button cancel-1 ink">Cancel</a>
+    </div>
+</form>
+{% endblock %}

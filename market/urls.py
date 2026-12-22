@@ -45,6 +45,8 @@ urlpatterns = [
     path("listings/<int:pk>/watch/", views.toggle_watch, name="toggle_watch"),
     path("my/listings/", views.my_listings, name="my_listings"),
     path("my/orders/", views.my_orders, name="my_orders"),
+     path("orders/<int:pk>/dispute/", views.open_dispute, name="open_dispute"),
+
 
     # ---- Order tracking ----
     path("track/<str:tracking_number>/", views.track_order, name="track_order"),

@@ -1,14 +1,19 @@
+
+
+
+
 from django.contrib import admin
 from django.db.models import Count, F
 from django.db.models.functions import Coalesce
 from django.utils.html import format_html
+from django.utils import timezone
 
 from . import audit
 from .models import FilterOption, FilterParameter, ListingAttribute
 
-from .models import (Bid, Campaign, CampaignEntry, CartItem, Category, Listing, ListingImage, MediaAsset, Order,
-                     PageView, Payment, Review, SearchEvent, SiteSettings, Watch)
-from .models import IPActivityLog, KnownIP, BlockedIP
+from .models import (Bid, Campaign, CampaignEntry, CartItem, Category, Dispute, Listing, ListingImage, MediaAsset, Order,
+                     PageView, Payment, Refund, Review, SearchEvent, SiteSettings, Watch, )
+from .models import IPActivityLog, KnownIP, BlockedIP 
 
 
 class ListingAttributeInline(admin.TabularInline):
@@ -109,6 +114,23 @@ def reject_payments(modeladmin, request, queryset):
     done = sum(1 for p in queryset if p.release(Payment.Status.REJECTED, f"Rejected by {request.user.username}"))
     modeladmin.message_user(request, f"{done} payment(s) rejected.")
 
+@admin.action(description="Refund selected payments (opens refunf form)")
+def refund_payments(modeladmin, request, queryset):
+    from django.http import HttpResponseRedirect
+    from django.urls import reverse
+
+    #only CONFIRMED payments are refundable
+    eligible = queryset.filter(status=Payment.Status.CONFIRMED)
+    if not eligible.exists():
+        modeladmin.message_user(request, "No confirmed payments in the selection.", level="warning" )
+        return None
+
+    pk_list = ",".join(str(pk) for pk in eligible.values_list("pk", flat=True)) 
+    
+    return HttpResponseRedirect(reverse("admin:payment_refund_form") + f"?ids={pk_list}")
+
+
+
 
 @admin.register(Payment)
 class PaymentAdmin(admin.ModelAdmin):
@@ -116,10 +138,88 @@ class PaymentAdmin(admin.ModelAdmin):
     list_filter = ("status", "method", "purpose")
     search_fields = ("reference", "provider_ref", "user__username", "phone")
     readonly_fields = ("reference", "created_at", "paid_at", "confirmed_at", "confirmed_by")
-    actions = [confirm_payments, reject_payments]
+    actions = [confirm_payments, reject_payments, refund_payments]
+
+    def get_urls(self):
+        from django.urls import path
+        urls = super().get_urls()
+        custom = [
+            path(
+                "refund/",
+                self.admin_site.admin_view(self._refund_form_view),
+                name="payment_refund_form",
+            ),
+        ]
+        return custom + urls
+    def _refund_form_view(self, request):
+        from django.shortcuts import render, redirect
+        from django.contrib import messages
+        from .forms import RefundForm
+
+        ids = request.GET.get("ids", "")
+        pk_list = [int(x) for x in ids.split(",") if x.isdigit()]
+        payments = list(Payment.objects.filter(pk__in=pk_list, status=Payment.Status.CONFIRMED))
+        if not payments:
+            messages.warning(request, "No confirmed payments found.")
+            return redirect("admin:market_payment_changelist")
+
+        if request.method == "POST":
+            form = RefundForm(request.POST)
+            if form.is_valid():
+                data = form.cleaned_data
+                for p in payments:
+                    amount = min(p.amount, p.amount - (p.refunds.aggregate(t=sum("amount"))["amount"] or 0))
+                    refund, err = p.refund(
+                        amount=amount,
+                        reason=data["reason"],
+                        detail=data["detail"],
+                        staff=request.user,
+                        mpesa_refund_ref=data["mpesa_refund_ref"],
+                        refund_phone=data["refund_phone"],
+                        restocked=data["restocked"],
+                    )
+                    if err:
+                        messages.error(request, f"{p.reference}: {err}")
+                    else:
+                        audit.log(request, "payment.refund", p.reference, f"KES {amount}")
+
+                messages.success(request, f"{len(payments)} patment(s) refunded.")
+
+                return redirect("admin:market_payment_changelist")
+
+        else:
+                form = RefundForm()
+
+        return render(request, "admin/market/payment/refund_form.html",{
+                **self.admin_site.each_context(request),
+                "title": "Refund payments",
+                "payments": payments,
+                "form": form,
+                "opts": Payment._meta,
+            })
+            
+
 
 
 admin.site.register(CartItem)
+
+@admin.register(Refund)
+class RefundAdmin(admin.ModelAdmin):
+    list_display = ("refunded_at", "payment", "amount", "reason", "refunded_by", "mpesa_refund_ref", "restocked")
+    list_filter = ("reason", "restocked", "refunded_at")
+    search_fields = ("payment_reference", "mpesa_refund_ref", "detail")
+    readonly_fields = [f.name for f in Refund._meta.fields]
+    date_hierarchy = "refunded_at"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj = None):
+        return False
+
+    def has_delete_permission(self, request, obj = None):
+        return False
+
 
 
 @admin.register(SiteSettings)
@@ -638,3 +738,54 @@ class BlockedIPAdmin(admin.ModelAdmin):
     @admin.display(description="IP (hashed)")
     def ip_short(self, obj):
         return (obj.ip_hash[:12] + "...") if obj.ip_hash else "-"
+
+
+
+@admin.register(Dispute)
+class DisputeAdmin(admin.ModelAdmin):
+    list_display = ("id", "order", "buyer", "reason", "status", "created_at", "resolved_at")
+    list_filter = ("status", "reason", "created_at")
+    search_fields = ("order__title", "buyer__username", "detail")
+    readonly_fields = ("order", "buyer", "created_at", "updated_at")
+    actions =["mark_under_review", "resolve_refund", "resolve_dismiss", "withdraw_dispute"]
+
+    fieldsets=(
+        ("Dispute", {"fields": ("order", "buyer", "reason", "detail", "evidence", "status")}),
+        ("Resolution", {"fields": ("resolution_note", "resolution_amount", "resolved_by","resolved_at")}),
+        ("Timestamps", {"fields": ("created_at", "updated_at")}),
+    )
+
+    @admin.action(description="Mark as under review")
+    def mark_under_review(self, request, queryset):
+        n = queryset.filter(status=Dispute.Status.OPEN).update(status=Dispute.Status.UNDER_REVIEW)
+        self.message_user(request, f"{n} dispute(s) marked under review.")
+
+    @admin.action(description="Dismiss selected disputes")
+    def resolve_dismiss(self, request, queryset):
+        n = queryset.exclude(status__in=[Dispute.Status.RESOLVED_REFUND, Dispute.Status.RESOLVED_DISMISSED, Dispute.Status.WITHDRAWN]).update(
+            status=Dispute.Status.RESOLVED_DISMISSED,
+            resolved_by=request.user, 
+            resolved_at=timezone.now(),
+
+        )
+        self.message_user(request, f"{n} dispute(s) dismissed.")
+
+    @admin.action(description="Withdraw (buyer cancelled)")
+    def withdraw_dispute(self, request,queryset):
+        n = queryset.update(status=Dispute.Status.WITHDRAWN)
+        self.message_user(request, f"{n} dispute(s) marked withdrawn.")
+
+    @admin.action(description="Resolve with refund - opens refund form")
+    def resolve_refund(self, request, queryset):
+        payments = Payment.objects.filter(
+            orders__in=[d.order_id for d in queryset],
+            status=Payment.Status.CONFIRMED,
+        ).distinct()
+        if not payments.exists():
+            self.message_user(request, "No confirmed Payments in the selected disputes.", level="warning")
+            return None
+        from django.http import HttpResponseRedirect
+        from django.urls import reverse
+        pk_list = ",".join(str(pk) for pk in payments.values_list("pk", flat=True))
+
+        return HttpResponseRedirect(reverse("admin:payment_refund_form") + f"?ids={pk_list}")

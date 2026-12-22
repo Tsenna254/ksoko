@@ -100,7 +100,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 if DEBUG:
-   MIDDLEWARE.insert(0, "debug_toolbar.middleware.DebugToolbarMiddleware",)
+   MIDDLEWARE.append("debug_toolbar.middleware.DebugToolbarMiddleware",)
 
 ROOT_URLCONF = "ksoko.urls"
 

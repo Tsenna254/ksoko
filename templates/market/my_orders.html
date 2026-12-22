@@ -71,6 +71,11 @@
                 {% endif %}
 
                 <a href="{% url 'order_chat' order.pk %}" class="ghost" style="padding: 8px 20px; font-size: 14px;">Chat with Seller</a>
+                
+                {% if order.status == 'completed' and not order.dispute.exists %},
+                <a href="{% url 'open_dispute' order.pk %}" class="ghost" style="padding: 8px 20px; font-size: 14px ; color: var(--deal); border-color: var(--deal);">Report a problem</a>
+                {% endif %}
+
             </div>
         </div>
         {% empty %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Report a problem - order #{{ order.pk }} - Ksoko{% endblock %}
+
+{% block content %}
+<div class="wrap" style="max-width: 640px; margin: 40px auto 80px; padding: 0 20px;">
+    <h1 style="font-size: 28px; font-weight: 800; margin-bottom: 20px;">Report a Problem</h1>
+    <p style="color: var(--muted); font-size: 14px; margin-bottom: 20px;">
+        Order #{{ order.pk }} - {{ order.title }} . {{ order.completed_at|date:"M d,Y" }}
+    </p>
+
+    <form method="post" enctype="multipart/form-data" class="scard" style="border-radius: 16px; padding: 24px;">\
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors }}</div>{% endif %}
+
+        <div class="fld">
+            <label for="{{ form.reason.id_for_label }}">What went wrong? *</label>
+            {{ form.reason }}
+            {{ form.reason.errors }}
+        </div>
+
+        <div class="fld">
+            <label for="{{ form.detail.id_for_label }}">Tell us more</label>
+            {{ form.detail }}
+            {{ form.detail.errors }}
+        </div>
+
+        <div class="fld">
+            <label for="{{ form.evidence.id_for_label }}">Add a photo (optional)</label>
+            {{ form.evidence }}
+            <small style="color: var(--muted);">Screenshot of messages,photo of damage or similar.</small>
+            {{ form.evidence.errors }}
+        </div>
+
+        <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 20px;">
+            <a href="{% url 'my_orders' %}" class="ghost" style="padding: 10px 22px; text-decoration: none;">Cancel</a>
+            <button type="submit" class="solid" style="padding: 10px 22px;">Submit dispute</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

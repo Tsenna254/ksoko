@@ -41,7 +41,7 @@
 
 <div style="margin-bottom: 20px;">
     {% if is_blocked %}
-    <form method="post" action="{% url 'admin:market_ipactivitylog_unblock' ip_hash -%}" style="display: inline;">
+    <form method="post" action="{% url 'admin:market_ipactivitylog_unblock' ip_hash %}" style="display: inline;">
         {% csrf_token %}
         <button type="submit" class="button" style="background: #155724; color: white; border: 0; padding: 8px 16px; cursor: pointer;">Unblock this IP</button>
     </form>

@@ -23,10 +23,10 @@ from . import filters
 from .cod import sync_cod_fee
 from .throttle import limited, too_many
 from .recommend import recent_queries, record_search, recommend_for, personalisation_off
-from .forms import BidForm, ListingForm, RegisterForm, ReviewForm
+from .forms import BidForm, ListingForm, RegisterForm, ReviewForm, DisputeForm
 from .models import (AccountSecurity, Bid, Campaign, Category, ChatMessage, Listing,
                      MediaAsset, Order, Review, Watch, FilterParameter, FilterOption,
-                     ListingAttribute)
+                     ListingAttribute, Dispute)
 
 logger = logging.getLogger(__name__)
 
@@ -515,3 +515,39 @@ def privacy_policy(request):
     """privacy policy page"""
     return render(request, "market/privacy_policy.html")
 
+@login_required
+def open_dispute(request, pk):
+    """Buyer opens a dispute on a completed order."""
+    order = get_object_or_404(
+        Order.objects.select_related("listing", "seller"),
+        pk=pk, buyer=request.user,
+    )
+
+    if order.status != Order.Status.COMPLETED:
+        messages.error(request, "You can only dispute completed orders.")
+        return redirect("my_orders")
+
+    if order.completed_at and (timezone.now() - order.completed_at).days > 3:
+        messages.error(request, "Disputes must be raised within 3 days of delivery.")
+        return redirect("my_orders")
+
+    if order.disputes.filter(status__in=[Dispute.Status.OPEN, Dispute.Status.UNDER_REVIEW]).exists():
+        messages.info(request, "You already have an open dispute for this order.")
+        return redirect("my_orders")
+
+    if request.method == "POST":
+        form = DisputeForm(request.POST, request.FILES)
+        if form.is_valid():
+            dispute = form.save(commit=False)
+            dispute.order = order
+            dispute.buyer = request.user
+            dispute.save()
+            messages.success(
+                request,
+                f"Dispute #{dispute.pk} opened. Our team will review it within 48 hours.",
+            )
+            return redirect("my_orders")
+    else:
+        form = DisputeForm()
+
+    return render(request, "market/open_dispute.html", {"form": form, "order": order})

@@ -1,5 +1,6 @@
 import logging
 import os
+import sys
 
 from django.conf import settings
 from django.contrib import messages
@@ -16,6 +17,7 @@ from .throttle import limited
 from .verification import is_email_verified
 from collections import deque
 import threading
+
 
 _pv_buffer = deque(maxlen=500)
 _pv_lock = threading.Lock()
@@ -35,6 +37,9 @@ def _flush_pageviews():
             logger.exception("PageView batch flush failed")
 
 def _start_flusher():
+    import os, sys
+    if "test" in sys.argv or os.environ.get("PYTEST_CURRENT_TEST"):
+        return
     if not getattr(_start_flusher, "_started", False):
         _start_flusher._started = True
         threading.Thread(target=_flush_pageviews, daemon=True).start()
@@ -143,8 +148,13 @@ class TrafficMiddleware:
 
     def __init__(self, get_response):
         self.get_response = get_response
-        self.enabled = os.environ.get("LOAD_TESTING") != "1"
-        _start_flusher()
+        self.enabled =(
+            os.environ.get("LOAD_TESTING") != "1"
+            and "test" not in sys.argv
+            and not os.environ.get("PYTEST_CURRENT_TEST") 
+           )
+    _start_flusher
+        
 
     def __call__(self, request):
         response = self.get_response(request)

@@ -17,7 +17,7 @@ from PIL import Image
 from . import emailer
 from .models import (AccountSecurity, Campaign, Category, FilterOption, FilterParameter,
                      Listing, ListingAttribute, ListingFee, ListingImage, MediaAsset,
-                     Payment, Review, SiteSettings)
+                     Payment, Review, SiteSettings, Refund ,Dispute)
 
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 DURATIONS = [("1", "1 day"), ("3", "3 days"), ("5", "5 days"), ("7", "7 days"), ("10", "10 days")]
@@ -581,3 +581,34 @@ class QueuedPasswordResetForm(PasswordResetForm):
             kind="password_reset", to_email=to_email, subject=subject, text=text, html=html, user=context.get("user"),
             expires_at=timezone.now() + timedelta(seconds=settings.PASSWORD_RESET_TIMEOUT),
         )
+
+class RefundForm(forms.Form):
+    reason = forms.ChoiceField(
+        choices=Refund.Reason.choices,
+        widget=forms.Select(attrs={"class": "vTextField" }),
+    )
+    detail = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 4, "class": "vLargeTextField"}),
+        required=False, label="Notes / explanation",
+    )
+    refund_phone = forms.CharField(
+        max_length=15, required=False,
+        help_text="Leave empty to use the payment's M-Pesa phone number."
+    )
+    mpesa_refund_ref = forms.CharField(
+        max_length=60, required=False,
+        label="M-Pesa refund code",
+        help_text="Enter after issuing the refund via Safaricom B2C. leave empty if you'll enter it later.",
+    )
+    restocked = forms.BooleanField(required=False, label="seller confirmed the item came back")
+
+    def clean(self):
+        return self.cleaned_data["reason"]
+
+class DisputeForm(forms.ModelForm):
+    class Meta:
+        model = Dispute
+        fields = ["reason", "detail", "evidence"]
+        widgets = {
+            "detail": forms.Textarea(attrs={"rows":5, "maxlength":2000, "placeholder": "What went wrong? Be as specific as Possible."}),
+        }

@@ -480,6 +480,7 @@ class Payment(models.Model):
         FAILED = "failed", "Failed"
         REJECTED = "rejected", "Rejected"
         CANCELLED = "cancelled", "Cancelled"
+        REFUNDED = "refunded", "Refunded"
 
     class Purpose(models.TextChoices):
         ORDER = "order", "Order"
@@ -587,6 +588,121 @@ class Payment(models.Model):
             self.note = note[:255]
         self.save(update_fields=["status", "note"])
         return True
+
+    def refund(self, amount, reason, detail, staff, mpesa_refund_ref="", refund_phone="", restocked=False):
+        """Refund a confirmed payment to the buyer. Returns (Refund | None,error | None)."""
+        if self.status != self.Status.CONFIRMED:
+            return None, "Only confirmed payment can be refunded."
+        if amount <= 0 or amount > self.amount:
+            return None, f"Refund amount must be between 0 and {self.amount}."
+        if self.refunds.filter(amount__gte=self.amount).exists():
+            return None, "This payment has already been fully refunded."
+        already = self.refunds.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+        if already + amount > self.amount:
+            return None, f"Refund would exceed the payment total (already refunded {already})."
+
+        refund = Refund.objects.create(
+            payment=self,
+            amount=amount,
+            reason=reason,
+            detail=detail,
+            refunded_by=staff,
+            mpesa_refund_ref=mpesa_refund_ref,
+            refund_phone=refund_phone or self.phone,
+            restocked=restocked,
+        )
+        #if fully refunded, mark payment Refunded
+        if already + amount >= self.amount:
+            self.status = self.Status.REFUNDED
+            self.save(update_fields=["status"])
+
+
+        #optionally restore stock (buyer returned the item)
+        if restocked:
+            for order in self.orders.all():
+                listing = Listing.objects.select_for_update().get(pk=order.listing_id)
+                listing.quantity += order.quantity
+                if listing.status == Listing.Status.SOLD:
+                    listing.status = Listing.Status.ACTIVE
+
+                listing.save(update_fields=["quantity", "status", "updated_at"])
+
+        return refund, None
+        
+
+class Refund(models.Model):
+    
+    """A refund issued to a buyer for a confirmed payment."""
+
+    class Reason(models.TextChoices):
+       NOT_AS_DESCRIBED = "not_described", "Item not as described"
+       NEVER_ARRIVED = "never_arrived", "Item never arrived"
+       DAMAGED = "damaged", "Arrived damaged"
+       COUNTERFIET = "counterfeit", "Counterfeit item"
+       WRONG_ITEM = "wrong_item", "Wrong item delivered"
+       SELLER_ERROR = "seller_error", "Seller error"
+       PLATFORM_ERROR = "platform_error", "Platform error"
+       DUPLICATE_CHANGE = "duplicate", "Duplicate charge"
+       OTHER = "other", "Other" 
+
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="refunds")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.CharField(max_length=20, choices=Reason.choices, default=Reason.OTHER)
+    detail = models.TextField(blank=True, max_length=2000)
+    refunded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+",
+    ) 
+    refunded_at = models.DateTimeField(default=timezone.now, db_index=True)
+    mpesa_refund_ref = models.CharField(
+        max_length=60, blank=True,
+        help_text="M-Pesa B2C refund transaction ID (enter affer issuing via Safaricom).",
+    )
+    refund_phone = models.CharField(max_length=15, blank=True)
+    restocked = models.BooleanField(
+        default=False, help_text="Whether the seller confirmed the item came back.",
+    )  
+
+    class Meta:
+        ordering = ["-refunded_at"]
+
+    def __str__(self):
+        return f"Refund KES {self.amount} on {self.payment.reference}"
+
+def dispute_evidence_path(instance, filename):
+    return f"disputes/{timezone.now():%Y/%m/{uuid.uuid4().hex}{safe_ext(filename,IMAGE_EXTS, '.jpg')}}"
+
+
+class Dispute(models.Model):
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open - awaiting review"
+        UNDER_REVIEW = "under_review", "Under review"
+        RESOLVED_REFUND = "resolved_refund", "Resolved - refunded"
+        RESOLVED_DISMISSED = "resolved_dismissed", "Resolved - dismissed"
+        WITHDRAWN = "withdrawn", "Withdrawn by buyer"
+
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="disputes")
+    buyer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="disputes_opened")
+    reason = models.CharField(max_length=20, choices=Refund.Reason.choices, default=Refund.Reason.OTHER)
+    detail = models.TextField(max_length=2000)
+    evidence = models.ImageField(upload_to=dispute_evidence_path, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN, db_index=True)
+    resolution_note = models.TextField(blank=True, max_length=2000)
+    resolution_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+"
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"Dispute #{self.pk} - order #{self.order_id} ({self.status})"
+
 
 
 def site_image_path(instance, filename):
