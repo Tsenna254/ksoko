@@ -7,6 +7,8 @@ from django.db.models import Count, F
 from django.db.models.functions import Coalesce
 from django.utils.html import format_html
 from django.utils import timezone
+import csv
+from django.http import HttpResponse
 
 from . import audit
 from .models import FilterOption, FilterParameter, ListingAttribute
@@ -14,6 +16,33 @@ from .models import FilterOption, FilterParameter, ListingAttribute
 from .models import (Bid, Campaign, CampaignEntry, CartItem, Category, Dispute, Listing, ListingImage, MediaAsset, Order,
                      PageView, Payment, Refund, Review, SearchEvent, SiteSettings, Watch, )
 from .models import IPActivityLog, KnownIP, BlockedIP 
+
+
+def export_as_csv(modeladmin, request, queryset):
+    """Admin action: export the selected rows to a csv file."""
+    model = modeladmin.model
+    fields = getattr(modeladmin, "export_fields", None) or [f.name for f in model._meta.fields]
+
+    def get_value(obj, path):
+        val = obj
+        for part in path.split("__"):
+            val = getattr(val, part, None)
+            if val is None:
+                break
+        return "" if val is None else str(val)
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["centent-Disposition"] = f'attachment; filename="{model._meta.model_name}.csv"'
+    response.write("\ufeff")
+
+    writer = csv.writer(response)
+    writer.writerow([f.split("__")[-1].replace("_"," ").title() for f in fields])
+    for obj in queryset:
+        writer.writerow([get_value(obj, f) for f in fields])
+    return response
+
+export_as_csv.short_description = "Export selected to CSV"
+
+        
 
 
 class ListingAttributeInline(admin.TabularInline):
@@ -73,6 +102,12 @@ class ListingAdmin(admin.ModelAdmin):
     list_filter = ("status", "listing_type", "category")
     search_fields = ("title", "seller__username")
     inlines = [ListingImageInline, ListingAttributeInline]
+    actions = [export_as_csv]
+    export_fields = (
+        "id", "title","seller__username", "category__name",
+        "listing_type", "condition", "price", "original_price",
+        "quantity", "status", "created_at", "ends_at",
+    )
 
 
 admin.site.register(Bid)
@@ -85,6 +120,13 @@ class OrderAdmin(admin.ModelAdmin):
     list_filter = ("status", "source", "created_at")
     search_fields = ("title", "tracking_number", "waybill_number", "buyer__username", "seller__username")
     readonly_fields = ("tracking_number",)
+    actions = [export_as_csv]
+    export_fields = (
+        "id", "tracking_number", "title", "buyer__username", "seller__username",
+        "status", "amount", "delivery_fee", "total", "created_at", "completed_at",
+        "shipped_at", "waybill_number", "payment__reference", "payment__method",
+        "payment__status",
+    )
 
 
 @admin.register(Review)
@@ -138,7 +180,12 @@ class PaymentAdmin(admin.ModelAdmin):
     list_filter = ("status", "method", "purpose")
     search_fields = ("reference", "provider_ref", "user__username", "phone")
     readonly_fields = ("reference", "created_at", "paid_at", "confirmed_at", "confirmed_by")
-    actions = [confirm_payments, reject_payments, refund_payments]
+    actions = [confirm_payments, reject_payments, refund_payments, export_as_csv]
+    export_fields = (
+        "reference", "user__username", "user__email", "purpose", "method",
+        "amount", "status", "provider_ref", "phone", "created_at",
+        "paid_at", "confirmed_at", "confimed_by__usename",
+    )
 
     def get_urls(self):
         from django.urls import path
@@ -251,12 +298,18 @@ from .models import AccountSecurity, AuditLog  # noqa: E402
 
 @admin.register(AccountSecurity)
 class AccountSecurityAdmin(admin.ModelAdmin):
-    list_display = ("user", "business_status", "total_sales_volume", "fraud_alert", "is_super_vendor")
-    list_filter = ("is_potential_fraud", "business_status", "is_super_vendor")
+    list_display = ("user", "business_status", "total_sales_volume", "fraud_alert", "ban_status", "is_super_vendor")
+    list_filter = ("is_potential_fraud", "business_status", "is_banned", "is_super_vendor")
     search_fields = ("user__username", "user__email", "business_name")
     list_editable = ("is_super_vendor",)
     readonly_fields = ("total_sales_volume", "super_vendor_since")
-    actions = ["grant_super_vendor", "revoke_super_vendor", "approve_business", "clear_fraud_flag"]
+    actions = ["grant_super_vendor", "revoke_super_vendor", "approve_business", "clear_fraud_flag", "ban_users", "unban_users", export_as_csv]
+    export_fields = (
+        "user__username", "user__email", "email_verified", "business_status",
+        "business_name", "business_reg_number", "total_sales_volume",
+        "is_super_vendor", "is_potential_fraud", "is_banned",
+        "banned_reason", 'banned_at', "super_vendor_since",
+    )
 
     @admin.display(description="Fraud Alert")
     def fraud_alert(self, obj):
@@ -265,6 +318,15 @@ class AccountSecurityAdmin(admin.ModelAdmin):
                 '<span style="background: #F8D9D6; color: #7A1912; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 12px;">⚠️ Network Fraud</span>'
             )
         return format_html('<span style="color: #888;">-</span>')
+
+    @admin.display(description="Ban state")
+    def ban_status(self,obj):
+        if obj.is_banned:
+            return format_html(
+                '<span style="background: #F8D9D6; color: #7A1912; padding: 4px 8px; '
+                'border-radius: 4px; font-weight: bold; font-size: 12px;">🚫 Banned</span>'
+            )
+        return format_html('<span style="color: #888;">active</span>')
 
     @admin.action(description="Grant super vendor privilege")
     def grant_super_vendor(self, request, queryset):
@@ -301,6 +363,29 @@ class AccountSecurityAdmin(admin.ModelAdmin):
     def clear_fraud_flag(self, request, queryset):
         updated = queryset.update(is_potential_fraud=False)
         self.message_user(request, f"{updated} account(s) marked as safe.")
+
+
+    @admin.action(description="🚫 Ban selected users")
+    def ban_users(self, request, queryset):
+        n=0
+        for sec in queryset.exclude(is_banned=True):
+            sec.ban(staff=request.user, reason="Banned via Django admin")
+            audit.log(request, "vendor.ban", sec.user.username)
+            n += 1
+
+        self.message_user(
+            request,
+            f"{n} user(s) banned. Active listings ended, unpaid orders cancelled.",
+        )
+
+    @admin.action(description="✅ Unban selected users")
+    def unban_users(self, request, queryset):
+        n = 0
+        for sec in queryset.filter(is_banned=True):
+            sec.unban()
+            audit.log(request, "vendor.unban", sec.user.username)
+            n += 1
+        self.message_user(request, f"{n} user(s) unbanned.")
 
 
 @admin.register(AuditLog)
@@ -345,6 +430,7 @@ class ListingFeeAdmin(admin.ModelAdmin):
     list_display = ("listing", "seller", "covers_value", "percent", "amount", "status", "paid_at")
     list_filter = ("status",)
     readonly_fields = [f.name for f in ListingFee._meta.fields]
+    actions = [export_as_csv]
 
     def has_add_permission(self, request):
         return False

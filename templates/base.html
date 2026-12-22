@@ -181,6 +181,17 @@
         </div>
     </header>
 
+    {% if user.is_authenticated and user.security.is_banned %}
+
+        <div class="wrap msgs">
+            <div class="msg error" style="background: #f8d9d6; color: #7a1912; font-weight: 600;">
+                ⚠️ Your account is suspended. You can view your order history but cannot place new orders,
+                bid, or list items.
+                Email support@ksoko.co.ke to appeal.
+            </div>
+        </div>
+    {% endif %}
+
     <!-- Messages -->
     {% if messages %}
         <div class="wrap msgs">

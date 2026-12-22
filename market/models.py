@@ -935,6 +935,13 @@ class AccountSecurity(models.Model):
         default=False,
         help_text="Flagged if multiple accounts hit business limits from the same IP."
     )
+    is_banned = models.BooleanField(default=False, db_index=True)
+    banned_at = models.DurationField(null=True, blank=True)
+    banned_reason = models.CharField(max_length=200, blank=True)
+    banned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="+",
+    )
 
     def evaluate_business_status(self):
         """Checks if the seller has exceeded limits and needs to upgrade."""
@@ -973,6 +980,29 @@ class AccountSecurity(models.Model):
                 sec.is_potential_fraud = True
                 sec.save(update_fields=["is_potential_fraud"])
 
+    def ban(self, staff=None, reason=""):
+        """Ban the account. staff can stil log in."""
+        self.is_banned = True
+        self.banned_at = timezone.now()
+        self.banned_reason = (reason or "")[:200]
+        self.banned_by = staff
+        self.save(update_fields=["is_banned", "banned_at", "banned_reason", "banned_by"])
+
+        list.objects.filter(seller=self.user, status=Listing.Status.ACTIVE).update(status=Listing.Status.ENDED)
+
+        Order.objects.filter(
+            seller=self.user,
+            status__in=[Order.Status.UNPAID, Order.Status.PENDING],
+        ).update(status=Order.Status.CANCELLED)
+
+    def unban(self):
+        """Restore the account.Existing ended listings stay ended."""
+        self.is_banned = False
+        self.banned_at = None
+        self.banned_reason = ""
+        self.banned_by = None
+        self.save(update_fields=["is_banned", "banned_at", "banned_reason", "banned_by"])
+    
     def grant_super_vendor(self):
         self.is_super_vendor = True
         self.super_vendor_since = timezone.now()

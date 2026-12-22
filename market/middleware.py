@@ -134,13 +134,23 @@ class AccountGuardMiddleware:
     def __call__(self, request):
         user = request.user
         if user.is_authenticated and not request.path.startswith(SKIP):
-            if not is_email_verified(user):
-                logout(request)
-                messages.error(request, "Please confirm your email address first. Sign in again and we'll send you a code.")
-                return redirect("login")
-            if user.is_staff:
-                request.session.set_expiry(settings.STAFF_SESSION_SECONDS)
+           sec = getattr(user, "security", None)
+           if sec and sec.is_banned and not user.is_staff:
+               if request.method == "POST" and not request.path.startswith("/accounts/logout/"):
+                 return HttpResponse(
+                     "Your account is suspended. Contact support@ksoko.co.ke .",
+                     status=403
+                 )
+
+               if not is_email_verified(user):
+                   logout(request)
+                   messages.error(request, "please confirm your email address first. Sign in again and we'll send you a code.")
+                   return redirect("login")
+               if user.is_staff:
+                   request.session.set_expiry(settings.STAFF_SESSION_SECONDS)
+
         return self.get_response(request)
+
 
 
 class TrafficMiddleware:
