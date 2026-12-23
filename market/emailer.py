@@ -97,3 +97,75 @@ def process_outbox(limit=None):
             _finish(mail, S.SENT)
             sent += 1
     return sent
+
+def notify_dispute_opened(dispute, site_url):
+    """Email the seller when a buyer opens a dispute."""
+
+    seller = dispute.order.seller
+    if not seller.email:
+        return
+    from django.urls import reverse
+    link = site_url.rstrip("/") + reverse("dispute_detail", args=[dispute.pk])
+    text= (
+        f"Hi {seller.username}, \n\n"
+        f"{dispute.buyer.username} has opened a dispute about "
+        f"\"{dispute.order.title}\" (order #{dispute.order_id}).\n\n"
+        f"Reason: {dispute.get_reason_display()}\n"
+        f"Details: {dispute.detail[:500]}\n\n"
+        f"View and respond: {link}\n\n"
+        f"Our team will review the dispute. You can submit your side of "
+        f"the story from the link above.\n\n"
+        f"- Ksoko"
+    )
+
+    queue_email(
+        kind="dispute_opened",
+        to_email=seller.email,
+        subject=f"Dispute opened on order #{dispute.order_id}",
+        text=text,
+        html="",
+        user=seller,
+    )
+
+def notify_dispute_resolved(dispute, site_url):
+    """Email the buyer when the dispute is resolved."""
+    buyer = dispute.buyer
+    if not buyer.email:
+        return
+    from django.urls import reverse
+    link = site_url.rstrip("/") + reverse("dispute_detail", args=[dispute.pk])
+
+    if dispute.status == "resolved_refund":
+        outcome = (
+            f"Your dispute has been resolved in your favour. "
+            f"A refund of KES {dispute.resolution_amount or dispute.order.amount} "
+            f"has been issued to your M-pesa number. "
+            f"Refunds appear on your statement within 24 hours."
+        )
+
+    elif dispute.status == "resolved_dismissed":
+        outcome = (
+            "After review, our team could not substantiate this dispute. "
+            "It has been closed with no refund. If you have new information,"
+            "reply to this email within 7 days."
+        )
+
+    else:
+        return # withdrawn
+
+    text = (
+        f"Hi {buyer.username},\n\n"
+        f"Dispute #{dispute.pk} on order #{dispute.order_id} ({dispute.order.title}):\n\n"
+        f"{outcome}\n\n"
+        f"See the full timeline: {link}\n\n"
+        f"- Ksoko"
+    ) 
+    queue_email(
+        kind="dispute_resolved",
+        to_email=buyer.email,
+        subject=f"Dispute #{dispute.pk} resolved - {'refunded' if dispute.status == 'resolved_refund' else 'dismissed'}",
+        text=text,
+        html="",
+        user=buyer,
+
+    )

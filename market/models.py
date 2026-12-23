@@ -988,7 +988,7 @@ class AccountSecurity(models.Model):
         self.banned_by = staff
         self.save(update_fields=["is_banned", "banned_at", "banned_reason", "banned_by"])
 
-        list.objects.filter(seller=self.user, status=Listing.Status.ACTIVE).update(status=Listing.Status.ENDED)
+        Listing.objects.filter(seller=self.user, status=Listing.Status.ACTIVE).update(status=Listing.Status.ENDED)
 
         Order.objects.filter(
             seller=self.user,
@@ -1066,6 +1066,8 @@ class OutboundEmail(models.Model):
         REGISTER_CODE = "register_code", "Email verification code"
         LOGIN_CODE = "login_code", "New-network sign-in code"
         PASSWORD_RESET = "password_reset", "Password reset link"
+        DISPUTE_OPENED = "dispute_opened", "Dispute opened"
+        DISPUTE_RESOLVED = "dispute_resolved", "Dispute resolved"
 
     class Status(models.TextChoices):
         QUEUED = "queued", "Waiting to send"

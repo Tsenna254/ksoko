@@ -542,6 +542,11 @@ def open_dispute(request, pk):
             dispute.order = order
             dispute.buyer = request.user
             dispute.save()
+
+            from . import emailer
+
+            emailer.notify_dispute_opened(dispute, request.build_absolute_uri("/"))
+            
             messages.success(
                 request,
                 f"Dispute #{dispute.pk} opened. Our team will review it within 48 hours.",

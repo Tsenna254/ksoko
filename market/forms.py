@@ -602,9 +602,7 @@ class RefundForm(forms.Form):
     )
     restocked = forms.BooleanField(required=False, label="seller confirmed the item came back")
 
-    def clean(self):
-        return self.cleaned_data["reason"]
-
+    
 class DisputeForm(forms.ModelForm):
     class Meta:
         model = Dispute

@@ -1,9 +1,5 @@
-
-
-
-
 from django.contrib import admin
-from django.db.models import Count, F
+from django.db.models import Count, F, Sum
 from django.db.models.functions import Coalesce
 from django.utils.html import format_html
 from django.utils import timezone
@@ -11,6 +7,7 @@ import csv
 from django.http import HttpResponse
 
 from . import audit
+from . import emailer
 from .models import FilterOption, FilterParameter, ListingAttribute
 
 from .models import (Bid, Campaign, CampaignEntry, CartItem, Category, Dispute, Listing, ListingImage, MediaAsset, Order,
@@ -31,7 +28,7 @@ def export_as_csv(modeladmin, request, queryset):
                 break
         return "" if val is None else str(val)
     response = HttpResponse(content_type="text/csv; charset=utf-8")
-    response["centent-Disposition"] = f'attachment; filename="{model._meta.model_name}.csv"'
+    response["Content-Disposition"] = f'attachment; filename="{model._meta.model_name}.csv"'
     response.write("\ufeff")
 
     writer = csv.writer(response)
@@ -156,7 +153,7 @@ def reject_payments(modeladmin, request, queryset):
     done = sum(1 for p in queryset if p.release(Payment.Status.REJECTED, f"Rejected by {request.user.username}"))
     modeladmin.message_user(request, f"{done} payment(s) rejected.")
 
-@admin.action(description="Refund selected payments (opens refunf form)")
+@admin.action(description="Refund selected payments (opens refund form)")
 def refund_payments(modeladmin, request, queryset):
     from django.http import HttpResponseRedirect
     from django.urls import reverse
@@ -201,7 +198,9 @@ class PaymentAdmin(admin.ModelAdmin):
     def _refund_form_view(self, request):
         from django.shortcuts import render, redirect
         from django.contrib import messages
+        from django.utils import timezone
         from .forms import RefundForm
+        from .models import Dispute
 
         ids = request.GET.get("ids", "")
         pk_list = [int(x) for x in ids.split(",") if x.isdigit()]
@@ -214,8 +213,10 @@ class PaymentAdmin(admin.ModelAdmin):
             form = RefundForm(request.POST)
             if form.is_valid():
                 data = form.cleaned_data
+                assert isinstance(data, dict), f"cleaned_data is {type(data).__name__}:{data!r}"
                 for p in payments:
-                    amount = min(p.amount, p.amount - (p.refunds.aggregate(t=sum("amount"))["amount"] or 0))
+                    already = p.refunds.aggregate(t=Sum("amount"))["t"] or 0
+                    amount = min(p.amount, p.amount - already)
                     refund, err = p.refund(
                         amount=amount,
                         reason=data["reason"],
@@ -230,7 +231,29 @@ class PaymentAdmin(admin.ModelAdmin):
                     else:
                         audit.log(request, "payment.refund", p.reference, f"KES {amount}")
 
-                messages.success(request, f"{len(payments)} patment(s) refunded.")
+                # Mark the selected disputes as resolved
+                dispute_ids = request.session.pop("refund_dispute_ids", [])
+                if dispute_ids:
+                    resolved_disputes = list(
+                        Dispute.objects.filter(
+                            pk__in=dispute_ids,
+                            status__in=[Dispute.Status.OPEN, Dispute.Status.UNDER_REVIEW],
+                        ).select_related("buyer", "order", "order__seller")
+                    )
+                    now = timezone.now()
+                    for d in resolved_disputes:
+                        d.status = Dispute.Status.RESOLVED_REFUND
+                        d.resolution_note = data["detail"]
+                        d.resolution_amount = d.order.amount if d.order else None
+                        d.resolved_by = request.user
+                        d.resolved_at = now
+                        d.save(update_fields=[
+                            "status", "resolution_note", "resolution_amount",
+                            "resolved_by", "resolved_at",
+                        ])
+                        emailer.notify_dispute_resolved(d, request.build_absolute_uri("/"))
+
+                messages.success(request, f"{len(payments)} payment(s) refunded.")
 
                 return redirect("admin:market_payment_changelist")
 
@@ -852,13 +875,27 @@ class DisputeAdmin(admin.ModelAdmin):
 
     @admin.action(description="Dismiss selected disputes")
     def resolve_dismiss(self, request, queryset):
-        n = queryset.exclude(status__in=[Dispute.Status.RESOLVED_REFUND, Dispute.Status.RESOLVED_DISMISSED, Dispute.Status.WITHDRAWN]).update(
-            status=Dispute.Status.RESOLVED_DISMISSED,
-            resolved_by=request.user, 
-            resolved_at=timezone.now(),
-
+        to_resolve = list(
+            queryset.exclude(
+                status__in=[
+                    Dispute.Status.RESOLVED_REFUND,
+                    Dispute.Status.RESOLVED_DISMISSED,
+                    Dispute.Status.WITHDRAWN,
+                ],
+            )
         )
-        self.message_user(request, f"{n} dispute(s) dismissed.")
+        now = timezone.now()
+        for d in to_resolve:
+            d.status = Dispute.Status.RESOLVED_DISMISSED
+            d.resolution_note = "Dismissed after review."
+            d.resolved_by = request.user
+            d.resolved_at = now
+            d.save(update_fields=["status", "resolution_note", "resolved_by", "resolved_at"])
+
+        for d in to_resolve:
+            emailer.notify_dispute_resolved(d, request.build_absolute_uri("/"))
+
+        self.message_user(request, f"{len(to_resolve)} dispute(s) dismissed.")
 
     @admin.action(description="Withdraw (buyer cancelled)")
     def withdraw_dispute(self, request,queryset):
@@ -867,15 +904,21 @@ class DisputeAdmin(admin.ModelAdmin):
 
     @admin.action(description="Resolve with refund - opens refund form")
     def resolve_refund(self, request, queryset):
+        from django.http import HttpResponseRedirect
+        from django.urls import reverse
+
+        open_disputes = queryset.filter(
+            status__in=[Dispute.Status.OPEN, Dispute.Status.UNDER_REVIEW]
+        )
         payments = Payment.objects.filter(
-            orders__in=[d.order_id for d in queryset],
+            orders__in=[d.order_id for d in open_disputes],
             status=Payment.Status.CONFIRMED,
         ).distinct()
         if not payments.exists():
             self.message_user(request, "No confirmed Payments in the selected disputes.", level="warning")
             return None
-        from django.http import HttpResponseRedirect
-        from django.urls import reverse
+
+        request.session["refund_dispute_ids"] = list(open_disputes.values_list("pk", flat=True))
         pk_list = ",".join(str(pk) for pk in payments.values_list("pk", flat=True))
 
         return HttpResponseRedirect(reverse("admin:payment_refund_form") + f"?ids={pk_list}")
