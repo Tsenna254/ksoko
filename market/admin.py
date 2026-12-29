@@ -365,7 +365,7 @@ class SearchEventAdmin(admin.ModelAdmin):
             if Order.objects.filter(
                 buyer=s.user,
                 created_at__gte=s.created_at,
-                creayed_at__lte=s.created_at + timedelta(minutes=30),
+                created_at__lte=s.created_at + timedelta(minutes=30),
                 ).exists():
                 converted += 1
 
