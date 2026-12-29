@@ -1,0 +1,125 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h1>Search analytics</h1>
+<p style="color: #666; font-size: 13px;">
+  Data from <code>SearchEvent</code>, last 30 days (except where noted).
+</p>
+
+<div style="display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0 28px;">
+  <div style="padding: 12px 16px; border: 1px solid #ddd; border-radius: 6px;">
+    <div style="font-size: 12px; color: #888;">Logged-in searches</div>
+    <div style="font-size: 20px; font-weight: bold;">{{ mix.logged_in }}</div>
+  </div>
+  <div style="padding: 12px 16px; border: 1px solid #ddd; border-radius: 6px;">
+    <div style="font-size: 12px; color: #888;">Guest searches</div>
+    <div style="font-size: 20px; font-weight: bold;">{{ mix.guest }}</div>
+  </div>
+  <div style="padding: 12px 16px; border: 1px solid #ddd; border-radius: 6px;">
+    <div style="font-size: 12px; color: #888;">Search → order (30 min)</div>
+    <div style="font-size: 20px; font-weight: bold;">{{ conv_rate }}%</div>
+    <div style="font-size: 11px; color: #999;">sample: {{ conv_n }} searches</div>
+  </div>
+</div>
+
+<h2>Zero-result searches <span style="font-size: 13px; color: #888;">(top 30)</span></h2>
+<p style="color: #888; font-size: 12px;">Demand you didn't fulfil. Every row is a candidate for new inventory, a synonym, or a typo fix.</p>
+<table style="border-collapse: collapse; width: 100%; margin-bottom: 28px;">
+  <thead>
+    <tr style="text-align: left; border-bottom: 2px solid #ccc;">
+      <th>Query</th><th>Count</th><th>Last seen</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in zero_results %}
+    <tr style="border-bottom: 1px solid #eee;">
+      <td>{{ row.q }}</td>
+      <td>{{ row.n }}</td>
+      <td>{{ row.last|date:"Y-m-d H:i" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="3" style="color: #888;">None in the last 30 days.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Top queries <span style="font-size: 13px; color: #888;">(last 30 days)</span></h2>
+<table style="border-collapse: collapse; width: 100%; margin-bottom: 28px;">
+  <thead>
+    <tr style="text-align: left; border-bottom: 2px solid #ccc;">
+      <th>Query</th><th>Searches</th><th>Avg results</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in top_queries %}
+    <tr style="border-bottom: 1px solid #eee;">
+      <td>{{ row.q }}</td>
+      <td>{{ row.n }}</td>
+      <td>{{ row.avg_results|floatformat:1 }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="3" style="color: #888;">No data.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Repeated queries <span style="font-size: 13px; color: #888;">(same visitor, ≥ 3 times)</span></h2>
+<p style="color: #888; font-size: 12px;">Usually means the results page didn't answer the question.</p>
+<table style="border-collapse: collapse; width: 100%; margin-bottom: 28px;">
+  <thead>
+    <tr style="text-align: left; border-bottom: 2px solid #ccc;">
+      <th>Visitor</th><th>Query</th><th>Times</th><th>Last seen</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in repeated %}
+    <tr style="border-bottom: 1px solid #eee;">
+      <td><code>{{ row.visitor_id|slice:":12" }}…</code></td>
+      <td>{{ row.q }}</td>
+      <td>{{ row.n }}</td>
+      <td>{{ row.last|date:"Y-m-d H:i" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" style="color: #888;">No repeated searches.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Category filter usage <span style="font-size: 13px; color: #888;">(last 30 days)</span></h2>
+<table style="border-collapse: collapse; width: 100%; margin-bottom: 28px;">
+  <thead>
+    <tr style="text-align: left; border-bottom: 2px solid #ccc;">
+      <th>Category</th><th>Searches</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in by_category %}
+    <tr style="border-bottom: 1px solid #eee;">
+      <td>{% if row.category__name %}{{ row.category__name }}{% else %}<em style="color: #888;">(any)</em>{% endif %}</td>
+      <td>{{ row.n }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="2" style="color: #888;">No data.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Daily volume <span style="font-size: 13px; color: #888;">(last 30 days)</span></h2>
+<table style="border-collapse: collapse; width: 100%;">
+  <thead>
+    <tr style="text-align: left; border-bottom: 2px solid #ccc;">
+      <th>Date</th><th>Searches</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in volume %}
+    <tr style="border-bottom: 1px solid #eee;">
+      <td>{{ row.day|date:"Y-m-d" }}</td>
+      <td>{{ row.n }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="2" style="color: #888;">No data.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% endblock %}

@@ -3,6 +3,7 @@ from django.db.models import Count, F, Sum
 from django.db.models.functions import Coalesce
 from django.utils.html import format_html
 from django.utils import timezone
+from django.shortcuts import render
 import csv
 from django.http import HttpResponse
 
@@ -315,6 +316,76 @@ class SearchEventAdmin(admin.ModelAdmin):
     search_fields = ("query", "user__username")
     date_hierarchy = "created_at"
 
+    def changelist_view(self, request, extra_context = None):
+        if not request.GET:
+            return self._dashboard_view(request)
+        return super().changelist_view(request, extra_context)
+    def _dashboard_view(self, request,):
+        from datetime import timedelta
+        from django.db.models import Avg, Count, Max, Q
+        from django.db.models.functions import Lower,TruncDate
+        from django.utils import timezone
+        from .models import SearchEvent, Order
+
+        now = timezone.now()
+        day30 = now - timedelta(days=30)
+        base = SearchEvent.objects.filter(created_at__gte=day30)
+
+        zero_results = list(
+            base.filter(results=0)
+            .annotate(q=Lower("query"))
+            .values("q")
+            .annotate(n=Count("id"), last=Max("created_at"))
+            .order_by("-n")[:30]
+        )
+
+        top_queries =list(
+            base.annotate(q=Lower("query"))
+            .values("q")
+            .annotate(n=Count("id"), avg_results=Avg("results"))
+            .order_by("-n")[:30]
+        )
+        repeated = list(
+            base.exclude(visitor_id="")
+            .annotate(q=Lower("query"))
+            .values("visitor_id", "q")
+            .annotate(n=Count("id"), last=Max("created_at"))
+            .filter(n__gte=3)
+            .order_by("-n")[:20]
+        )
+        volume = list(
+            base.annotate(day=TruncDate("created_at"))
+            .values("day")
+            .annotate(n=Count("id"))
+            .order_by("-n")[:20]
+        )
+        logged_events = list(base.exclude(user=None).order_by("-created_at")[:200])
+        converted = 0
+        for s in logged_events:
+            if Order.objects.filter(
+                buyer=s.user,
+                created_at__gte=s.created_at,
+                creayed_at__lte=s.created_at + timedelta(minutes=30),
+                ).exists():
+                converted += 1
+
+        conv_rate = round(converted / len(logged_events) * 100, 1) if logged_events else 0.0
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Search analytics",
+            "zero_results": zero_results,
+            "top_queries": top_queries,
+            "repeated": repeated,
+            "volume": volume,
+            # "by_category": by_category,
+            # "mix": mix,
+            "conv_rate": conv_rate,
+            "conv_n": len(logged_events),  
+            "opts": SearchEvent._meta,
+            "app_label": SearchEvent._meta.app_label,}
+        return render(request, "admin/market/search_analytics_dashboard.html", context)
+    
 
 from .models import AccountSecurity, AuditLog  # noqa: E402
 
@@ -555,30 +626,149 @@ class ChatMessageAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+    # --- Dashboard on clean entry ---
+    def changelist_view(self, request, extra_context=None):
+        if not request.GET:
+            return self._dashboard_view(request)
+        return super().changelist_view(request, extra_context)
 
-from .models import SupportMessage, SupportThread  # noqa: E402
+    def get_urls(self):
+        from django.urls import path
+        urls = super().get_urls()
+        custom = [
+            path(
+                "chat/<int:order_id>/",
+                self.admin_site.admin_view(self._conversation_drilldown_view),
+                name="market_chatmessage_drilldown",
+            ),
+        ]
+        return custom + urls
 
+    def _dashboard_view(self, request):
+        from datetime import timedelta
+        from django.db.models import Count, Q
+        from django.db.models.functions import ExtractHour, TruncDate
+        from django.shortcuts import render
+        from django.utils import timezone
+        from .models import ChatMessage, Order
 
-class SupportMessageInline(admin.TabularInline):
-    model = SupportMessage
-    extra = 0
-    fields = ("created_at", "sender", "staff", "body")
-    readonly_fields = ("created_at", "sender", "staff", "body")
+        now = timezone.now()
+        day, week, month = now - timedelta(days=1), now - timedelta(days=7), now - timedelta(days=30)
+        qs = ChatMessage.objects.all()
 
-    def has_add_permission(self, request, obj=None):
-        return False
+        stats = {
+            "total": qs.count(),
+            "last_24h": qs.filter(created_at__gte=day).count(),
+            "last_7d": qs.filter(created_at__gte=week).count(),
+            "last_30d": qs.filter(created_at__gte=month).count(),
+            "unread": qs.filter(read_at__isnull=True).count(),
+            "active_conversations_7d": Order.objects.filter(
+                chat_messages__created_at__gte=week
+            ).distinct().count(),
+        }
 
+        top_conversations = list(
+            Order.objects.filter(chat_messages__created_at__gte=month)
+            .annotate(msg_count=Count("chat_messages"))
+            .select_related("buyer", "seller", "listing")
+            .order_by("-msg_count")[:20]
+        )
 
-@admin.register(SupportThread)
-class SupportThreadAdmin(admin.ModelAdmin):
-    list_display = ("name", "email", "is_open", "last_message_at")
-    list_filter = ("is_open",)
-    search_fields = ("name", "email")
-    readonly_fields = [f.name for f in SupportThread._meta.fields]
-    inlines = [SupportMessageInline]
+        daily_volume = list(
+            qs.filter(created_at__gte=month)
+            .annotate(day=TruncDate("created_at"))
+            .values("day")
+            .annotate(n=Count("id"))
+            .order_by("-day")
+        )
 
-    def has_add_permission(self, request):
-        return False
+        peak_hours = list(
+            qs.filter(created_at__gte=month)
+            .annotate(hour=ExtractHour("created_at"))
+            .values("hour")
+            .annotate(n=Count("id"))
+            .order_by("-n")[:24]
+        )
+
+        # Response-time medians from message pairs inside the top conversations.
+        buyer_to_seller, seller_to_buyer = [], []
+        for order in top_conversations[:50]:
+            messages = list(order.chat_messages.select_related("sender").order_by("id"))
+            for i in range(1, len(messages)):
+                prev, cur = messages[i - 1], messages[i]
+                if prev.sender_id == cur.sender_id:
+                    continue
+                delta_min = (cur.created_at - prev.created_at).total_seconds() / 60
+                if cur.sender_id == order.seller_id:
+                    buyer_to_seller.append(delta_min)
+                elif cur.sender_id == order.buyer_id:
+                    seller_to_buyer.append(delta_min)
+
+        def _median(vals):
+            if not vals:
+                return None
+            vals = sorted(vals)
+            n = len(vals)
+            return vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2
+
+        stats["response_buyer_to_seller_min"] = _median(buyer_to_seller)
+        stats["response_seller_to_buyer_min"] = _median(seller_to_buyer)
+        stats["response_sample_b2s"] = len(buyer_to_seller)
+        stats["response_sample_s2b"] = len(seller_to_buyer)
+
+        suspicious = list(
+            qs.filter(created_at__gte=month).filter(
+                Q(body__iregex=r"\b0\d{9,10}\b") |          # Kenyan phone
+                Q(body__iregex=r"\S+@\S+") |                # email
+                Q(body__iregex=r"whatsapp|telegram|wa\.me|t\.me|call me")
+            ).order_by("-created_at")[:20]
+        )
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Chat analytics",
+            "stats": stats,
+            "top_conversations": top_conversations,
+            "daily_volume": daily_volume,
+            "peak_hours": peak_hours,
+            "suspicious": suspicious,
+            "opts": ChatMessage._meta,
+            "app_label": ChatMessage._meta.app_label,
+        }
+        return render(request, "admin/market/chat_analytics_dashboard.html", context)
+
+    def _conversation_drilldown_view(self, request, order_id):
+        from django.shortcuts import render, get_object_or_404
+        from .models import Order
+
+        order = get_object_or_404(
+            Order.objects.select_related("buyer", "seller", "listing"),
+            pk=order_id,
+        )
+        messages = list(order.chat_messages.select_related("sender").order_by("id"))
+
+        timeline = []
+        prev = None
+        for m in messages:
+            delta_min = None
+            if prev is not None:
+                delta_min = round((m.created_at - prev.created_at).total_seconds() / 60, 1)
+            timeline.append({
+                "msg": m,
+                "delta_min": delta_min,
+                "is_buyer": m.sender_id == order.buyer_id,
+            })
+            prev = m
+
+        context = {
+            **self.admin_site.each_context(request),
+            "title": f"Chat — order #{order.pk}",
+            "order": order,
+            "timeline": timeline,
+            "opts": ChatMessage._meta,
+            "app_label": ChatMessage._meta.app_label,
+        }
+        return render(request, "admin/market/chat_analytics_drilldown.html", context)
 
 
 from .models import SupportTicket  # noqa: E402

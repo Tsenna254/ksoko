@@ -1,0 +1,127 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h1>Chat analytics</h1>
+
+<div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 24px;">
+  <div style="padding: 12px 16px; border: 1px solid #ddd; border-radius: 6px;">
+    <div style="font-size: 12px; color: #888;">Total messages</div>
+    <div style="font-size: 20px; font-weight: bold;">{{ stats.total }}</div>
+  </div>
+  <div style="padding: 12px 16px; border: 1px solid #ddd; border-radius: 6px;">
+    <div style="font-size: 12px; color: #888;">Last 24h</div>
+    <div style="font-size: 20px; font-weight: bold;">{{ stats.last_24h }}</div>
+  </div>
+  <div style="padding: 12px 16px; border: 1px solid #ddd; border-radius: 6px;">
+    <div style="font-size: 12px; color: #888;">Last 7 days</div>
+    <div style="font-size: 20px; font-weight: bold;">{{ stats.last_7d }}</div>
+  </div>
+  <div style="padding: 12px 16px; border: 1px solid #ddd; border-radius: 6px;">
+    <div style="font-size: 12px; color: #888;">Unread</div>
+    <div style="font-size: 20px; font-weight: bold;">{{ stats.unread }}</div>
+  </div>
+  <div style="padding: 12px 16px; border: 1px solid #ddd; border-radius: 6px;">
+    <div style="font-size: 12px; color: #888;">Active conversations (7d)</div>
+    <div style="font-size: 20px; font-weight: bold;">{{ stats.active_conversations_7d }}</div>
+  </div>
+  <div style="padding: 12px 16px; border: 1px solid #ddd; border-radius: 6px;">
+    <div style="font-size: 12px; color: #888;">Median reply — buyer→seller</div>
+    <div style="font-size: 20px; font-weight: bold;">
+      {% if stats.response_buyer_to_seller_min is not None %}
+        {{ stats.response_buyer_to_seller_min|floatformat:0 }} min
+      {% else %}—{% endif %}
+    </div>
+    <div style="font-size: 11px; color: #999;">n={{ stats.response_sample_b2s }}</div>
+  </div>
+  <div style="padding: 12px 16px; border: 1px solid #ddd; border-radius: 6px;">
+    <div style="font-size: 12px; color: #888;">Median reply — seller→buyer</div>
+    <div style="font-size: 20px; font-weight: bold;">
+      {% if stats.response_seller_to_buyer_min is not None %}
+        {{ stats.response_seller_to_buyer_min|floatformat:0 }} min
+      {% else %}—{% endif %}
+    </div>
+    <div style="font-size: 11px; color: #999;">n={{ stats.response_sample_s2b }}</div>
+  </div>
+</div>
+
+<h2>Top conversations (last 30 days)</h2>
+<table style="border-collapse: collapse; width: 100%; margin-bottom: 24px;">
+  <thead>
+    <tr style="text-align: left; border-bottom: 2px solid #ccc;">
+      <th>Order</th><th>Buyer</th><th>Seller</th><th>Listing</th><th>Messages</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for o in top_conversations %}
+    <tr style="border-bottom: 1px solid #eee;">
+      <td>#{{ o.pk }}</td>
+      <td>{{ o.buyer.username }}</td>
+      <td>{{ o.seller.username }}</td>
+      <td>{{ o.listing.title }}</td>
+      <td>{{ o.msg_count }}</td>
+      <td><a href="{% url 'admin:market_chatmessage_drilldown' o.pk %}">View chat →</a></td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" style="color: #888;">No conversations in the last 30 days.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Daily volume (last 30 days)</h2>
+<table style="border-collapse: collapse; width: 100%; margin-bottom: 24px;">
+  <thead>
+    <tr style="text-align: left; border-bottom: 2px solid #ccc;">
+      <th>Date</th><th>Messages</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in daily_volume %}
+    <tr style="border-bottom: 1px solid #eee;">
+      <td>{{ row.day|date:"Y-m-d" }}</td><td>{{ row.n }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="2" style="color: #888;">No data.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Peak hours (last 30 days)</h2>
+<table style="border-collapse: collapse; width: 100%; margin-bottom: 24px;">
+  <thead>
+    <tr style="text-align: left; border-bottom: 2px solid #ccc;">
+      <th>Hour (UTC)</th><th>Messages</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in peak_hours %}
+    <tr style="border-bottom: 1px solid #eee;">
+      <td>{{ row.hour|stringformat:"02d" }}:00</td><td>{{ row.n }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="2" style="color: #888;">No data.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h2>Off-platform contact attempts (last 30 days)</h2>
+<p style="color: #888; font-size: 12px;">Messages containing phone numbers, emails, or WhatsApp/Telegram handles — potential escrow-bypass attempts.</p>
+<table style="border-collapse: collapse; width: 100%;">
+  <thead>
+    <tr style="text-align: left; border-bottom: 2px solid #ccc;">
+      <th>When</th><th>Order</th><th>Sender</th><th>Message</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for m in suspicious %}
+    <tr style="border-bottom: 1px solid #eee;">
+      <td>{{ m.created_at|date:"Y-m-d H:i" }}</td>
+      <td>#{{ m.order_id }}</td>
+      <td>{{ m.sender.username }}</td>
+      <td>{{ m.body|truncatechars:120 }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" style="color: #888;">No suspicious messages.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% endblock %}

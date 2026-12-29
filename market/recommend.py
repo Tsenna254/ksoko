@@ -306,3 +306,95 @@ def personalisation(request, action):
     nxt = request.POST.get("next", "")
     ok = nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()})
     return redirect(nxt if ok else "home")
+
+
+def search_based_recommendations(user, limit=8, days=60):
+    """Listings ranked by how well they match the user's recent + frequent searches.
+
+    Two signals blended into one keyword-weight map:
+      * recency   — a search from today outweighs one from six weeks ago
+      * frequency — repeated searches add weight (a "most searched" term)
+    Each listing is then scored by which of those keywords appear in its
+    title (2×) or description (1×).
+    """
+    from datetime import timedelta
+    from functools import reduce
+    from operator import or_
+    from django.db.models import Q
+    from django.utils import timezone
+    from .models import Listing, Order, SearchEvent
+
+    if not user or not user.is_authenticated:
+        return []
+
+    now = timezone.now()
+    since = now - timedelta(days=days)
+
+    events = list(
+        SearchEvent.objects.filter(
+            user=user, created_at__gte=since,
+        ).values("query", "created_at")
+    )
+    if not events:
+        return []
+
+    stopwords = {
+        "the", "and", "for", "with", "from", "this", "that", "are", "was", "not",
+        "but", "you", "your", "our", "any", "all", "can", "get", "have", "has",
+        "new", "used", "buy", "sell", "price", "cheap", "best",
+    }
+
+    keyword_weights = {}
+    for e in events:
+        age_days = max(0, (now - e["created_at"]).days)
+        recency = 1.0 / (1.0 + age_days / 14.0)      # ~14-day half-life
+        for word in (e["query"] or "").lower().split():
+            word = word.strip(".,;:!?()[]{}\"'")
+            if len(word) < 3 or word in stopwords or not word.isalpha():
+                continue
+            keyword_weights[word] = keyword_weights.get(word, 0.0) + recency
+
+    if not keyword_weights:
+        return []
+
+    top_keywords = sorted(keyword_weights.items(), key=lambda x: -x[1])[:20]
+
+    conditions = [
+        Q(title__icontains=kw) | Q(description__icontains=kw)
+        for kw, _ in top_keywords
+    ]
+    candidates = list(
+        Listing.objects.active()
+        .filter(reduce(or_, conditions))
+        .prefetch_related("images")[:300]
+    )
+
+    scored = []
+    for listing in candidates:
+        title_l = (listing.title or "").lower()
+        desc_l = (listing.description or "").lower()
+        score = 0.0
+        for kw, w in top_keywords:
+            if kw in title_l:
+                score += w * 2
+            elif kw in desc_l:
+                score += w
+        if score > 0:
+            scored.append((score, listing))
+
+    scored.sort(key=lambda x: -x[0])
+
+    purchased = set(
+        Order.objects.filter(buyer=user).values_list("listing_id", flat=True)
+    )
+
+    result = []
+    for _, listing in scored:
+        if listing.pk in purchased:
+            continue
+        if listing.seller_id == user.pk:              # don't recommend their own items
+            continue
+        result.append(listing)
+        if len(result) >= limit:
+            break
+    return result

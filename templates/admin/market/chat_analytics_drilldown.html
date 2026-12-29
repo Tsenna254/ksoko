@@ -1,0 +1,30 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h1>Chat — order #{{ order.pk }}</h1>
+<p>
+  <strong>Buyer:</strong> {{ order.buyer.username }} &nbsp;|&nbsp;
+  <strong>Seller:</strong> {{ order.seller.username }} &nbsp;|&nbsp;
+  <strong>Listing:</strong> {{ order.listing.title }}
+</p>
+<p><a href="{% url 'admin:market_chatmessage_changelist' %}">← back to chat analytics</a></p>
+
+<table style="border-collapse: collapse; width: 100%;">
+  <thead>
+    <tr style="text-align: left; border-bottom: 2px solid #ccc;">
+      <th>When</th><th>Sender</th><th>Δ since prev</th><th>Message</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in timeline %}
+    <tr style="border-bottom: 1px solid #eee; {% if row.is_buyer %} background: #f5f9ff;{% endif %}">
+      <td>{{ row.msg.created_at|date:"Y-m-d H:i:s" }}</td>
+      <td>{% if row.is_buyer %}<strong>Buyer</strong>{% else %}Seller{% endif %} — {{ row.msg.sender.username }}</td>
+      <td>{% if row.delta_min is not None %}{{ row.delta_min }} min{% else %}—{% endif %}</td>
+      <td>{{ row.msg.body }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="4" style="color: #888;">No messages.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
